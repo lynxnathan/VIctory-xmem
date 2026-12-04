@@ -370,7 +370,11 @@ fn in_menu_now(base: usize) -> bool {
     let (mut play, mut nav) = (false, false);
     for a in (0..count).map(|i| array + i * 0x160) {
         let id = read32(a + 0x128);
-        let active = read32(a + 0x158) & 2 != 0;
+        // Bit 3 says "active in a menu" in some menus (the same one
+        // `resolve_active_sources` learned to accept from #448): without it
+        // this function answers "not a menu" and every key of that menu is
+        // dropped before the bit-3 check is ever reached.
+        let active = read32(a + 0x158) & (2 | 8) != 0;
         if id == PLAY_ACTION {
             play = active;
         } else if active && MENU_ACTIONS.contains(&id) {
@@ -399,7 +403,8 @@ fn find_action(base: usize, id: u32, cached: &mut usize) -> usize {
 }
 
 fn action_active(action: usize) -> bool {
-    action != 0 && unsafe { std::ptr::read_volatile((action + 0x158) as *const u32) } & 2 != 0
+    // Same two bits as `in_menu_now`: a menu's actions may only be on bit 3.
+    action != 0 && unsafe { std::ptr::read_volatile((action + 0x158) as *const u32) } & (2 | 8) != 0
 }
 
 /// Keeps [`IN_MENU`], [`IN_MAP`], [`IN_WHEEL`], and [`IN_VEHICLE`] current, drives smooth vehicle
