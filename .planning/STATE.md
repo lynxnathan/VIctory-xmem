@@ -67,8 +67,13 @@ Progress: [█░░░░░░░░░] 11%
 
 - `tests/load_probe` fails under Wine on a backslash manifest path — environment, not input;
   the loader's 86 lib tests pass.
-- `victory-hle` tests compile slowly and several fail on this host for reasons unrelated to
-  input; the baseline is recorded here once measured.
+- `victory-hle` 162 passed, 2 failed on this host: `net::only_loopback_is_reachable`
+  (`ws2_32.dll lacks WSAConnectByList`, a Wine gap) and
+  `xgamesave::a_kept_blob_past_the_link_limit_is_copied`. Every gameinput, mouse and pad test
+  passes (`keys_feed_the_keyboard_and_the_stand_in_pad`, `held_axes_join_the_stand_in`,
+  `arrow_keys_are_the_dpad`, `frame_sync_motion_...`).
+- `victory-loader`: 86 lib tests passed; `tests/load_probe` fails on a backslash manifest path
+  under Wine (environment).
 
 ## Deferred Items
 
