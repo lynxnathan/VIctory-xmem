@@ -370,10 +370,14 @@ fn in_menu_now(base: usize) -> bool {
     let (mut play, mut nav) = (false, false);
     for a in (0..count).map(|i| array + i * 0x160) {
         let id = read32(a + 0x128);
-        let active = read32(a + 0x158) & 2 != 0;
+        let state = read32(a + 0x158);
         if id == PLAY_ACTION {
-            play = active;
-        } else if active && MENU_ACTIONS.contains(&id) {
+            // Bit 1 only: the play action carries bit 3 too while a menu is
+            // open, and counting that would call a menu play.
+            play = state & 2 != 0;
+        } else if state & (2 | 8) != 0 && MENU_ACTIONS.contains(&id) {
+            // Some menus mark their actions active on bit 3 (a menu where A
+            // did nothing while this read bit 1 only: #73, #448).
             nav = true;
         }
     }
@@ -398,7 +402,16 @@ fn find_action(base: usize, id: u32, cached: &mut usize) -> usize {
     *cached
 }
 
+/// Whether the action's state marks it active: bit 1, or bit 3 for the menus
+/// that mark their own actions active that way.
 fn action_active(action: usize) -> bool {
+    action != 0
+        && unsafe { std::ptr::read_volatile((action + 0x158) as *const u32) } & (2 | 8) != 0
+}
+
+/// Bit 1 only: what "playing" means for [`PLAY_ACTION`], which carries bit 3
+/// too while a menu is open.
+fn action_playing(action: usize) -> bool {
     action != 0 && unsafe { std::ptr::read_volatile((action + 0x158) as *const u32) } & 2 != 0
 }
 
@@ -450,7 +463,7 @@ fn watch_menus(base: usize) {
             WHEEL_OPENED.store(false, Ordering::Relaxed);
         }
         let radial = radial && WHEEL_OPENED.load(Ordering::Relaxed);
-        let (menu, wheel) = context(action_active(play), nav, wheel_hold_active(now), radial);
+        let (menu, wheel) = context(action_playing(play), nav, wheel_hold_active(now), radial);
         let map_move = find_action(base, MAP_MOVE_ACTION, &mut map_move_ptr);
         let map_acc = find_action(base, MAP_ACCEPT_ACTION, &mut map_acc_ptr);
         let map = menu && (action_active(map_move) || action_active(map_acc));
@@ -467,7 +480,7 @@ fn watch_menus(base: usize) {
                 map,
                 wheel,
                 veh,
-                walking = action_active(play),
+                walking = action_playing(play),
                 menu_actions = ?navs.iter().map(|id| format!("{id:#010x}")).collect::<Vec<_>>(),
                 "input context changed"
             );
@@ -681,7 +694,7 @@ fn press_again(base: usize, veh: bool) {
         if matches!(play.first(), Some(&WALK_TOGGLE | &WALK_HOLD)) {
             continue;
         }
-        let Some((id, sources)) = resolve_active_sources(base, play) else {
+        let Some((id, sources)) = resolve_active_sources(base, play, false) else {
             continue;
         };
         if matches!(id, OPEN_WHEEL_ACTION | OPEN_EMOTE_WHEEL | SELECT_ITEM_WHEEL)
@@ -792,7 +805,7 @@ fn retranslate_held(base: usize, in_menu: bool) {
         } else {
             play.clone()
         };
-        let Some((_, new_sources)) = resolve_active_sources(base, &actions) else {
+        let Some((_, new_sources)) = resolve_active_sources(base, &actions, in_menu) else {
             continue;
         };
         let old_sources: Vec<(u32, bool, f32)> = held
@@ -1007,7 +1020,12 @@ fn in_plane_now(base: usize) -> bool {
 /// Finds the first active action in `actions` that has pad binding record(s) (`0x3000..=0x3013`).
 /// Returns `(action_id, vec![(pad_source, is_axis, value), ...])` — 1 source for normal OR entries,
 /// or all sources in the chord for `CHORD_ENTRY_VTABLE` entries so holding the PC key holds the full chord.
-fn resolve_active_sources(base: usize, actions: &[u32]) -> Option<(u32, Vec<(u32, bool, f32)>)> {
+/// In a menu an action active on bit 3 counts as active too (`#73`, `#448`); in play only bit 1 does.
+fn resolve_active_sources(
+    base: usize,
+    actions: &[u32],
+    in_menu: bool,
+) -> Option<(u32, Vec<(u32, bool, f32)>)> {
     // SAFETY (both): the title's action array and its objects, read only.
     let read32 = |at: usize| unsafe { std::ptr::read_volatile(at as *const u32) };
     let read = |at: usize| unsafe { std::ptr::read_volatile(at as *const usize) };
@@ -1016,6 +1034,7 @@ fn resolve_active_sources(base: usize, actions: &[u32]) -> Option<(u32, Vec<(u32
     if count == 0 || array == 0 {
         return None;
     }
+    let active_bits = if in_menu { 2 | 8 } else { 2 };
     let mut in_plane: Option<bool> = None;
     for &id in actions {
         if PLANE_ONLY_ACTIONS.contains(&id) && !*in_plane.get_or_insert_with(|| in_plane_now(base)) {
@@ -1027,7 +1046,10 @@ fn resolve_active_sources(base: usize, actions: &[u32]) -> Option<(u32, Vec<(u32
         else {
             continue;
         };
-        if read32(action + 0x158) & 2 == 0 || read32(action + 4) == 0 || read(action + 8) == 0 {
+        if read32(action + 0x158) & active_bits == 0
+            || read32(action + 4) == 0
+            || read(action + 8) == 0
+        {
             continue;
         }
         let entry = read(read(action + 8));
@@ -1168,7 +1190,7 @@ unsafe fn translate(me: &Relay, e: &Event) {
             if held.iter().any(|h| h.key == key) {
                 return;
             }
-            if let Some((id, sources)) = resolve_active_sources(base, &actions) {
+            if let Some((id, sources)) = resolve_active_sources(base, &actions, in_menu) {
                 // (Also where walking is off: a wheel's key that opens it is
                 // play, `context`.)
                 if matches!(id, OPEN_WHEEL_ACTION | OPEN_EMOTE_WHEEL | SELECT_ITEM_WHEEL) {
