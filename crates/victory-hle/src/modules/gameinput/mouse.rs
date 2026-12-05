@@ -571,6 +571,17 @@ pub(in crate::modules) fn window_message(
                 release(hwnd);
             }
             acquire(hwnd);
+            if relock {
+                // A click that re-locks the capture muted itself: `acquire`
+                // seeds `blocked` with the buttons held at that instant, which
+                // on Xwayland (no raw motion arrives) is the click asking for
+                // the re-lock. `read` and `read_native` then mask it out until
+                // released, so the first press after every click did nothing —
+                // the mouse dying at the start of a run (#383), and one trigger
+                // reading dead while the other worked.
+                let trigger = if msg == wm::WM_RBUTTONDOWN { 0b10 } else { 0b01 };
+                lock(&CAPTURE).blocked &= !trigger;
+            }
         }
         wm::WM_MOUSEMOVE => {
             if WANTED.load(Relaxed) && lock(&CAPTURE).window != hwnd as usize {
