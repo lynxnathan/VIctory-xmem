@@ -133,7 +133,6 @@ existing `local/menu.conf` is migrated once, with a backup at
 | `VICTORY_CARD_PULL` | unset | `0`: CPU reads GPU memory; `1`: GPU copies; unset auto |
 | `VICTORY_PANEL` | `full` | `full`, `compact`, `fps`, `off`; `F3` hides, `Shift+F3` steps |
 | `VICTORY_LOG` | `info` | `info`, `warn`, `error`, `off` |
-| `VICTORY_KBM_PC` | unset | `1`: PC-style keyboard and mouse |
 | `VICTORY_DUALSENSE` | unset | `1`: DualSense light bar, triggers and haptics |
 | `VICTORY_DUALSHOCK` | unset | `1`: DualShock 4 light bar only |
 | `VICTORY_WARM` | unset | `0`: no pipeline preparation |
@@ -175,20 +174,21 @@ per-frame 1% low.
 
 ## Controls
 
-A controller works, as does the keyboard while the window has focus.
+A controller works, as does the keyboard and mouse while the window has focus:
+they drive one stand-in pad, and the title's own bindings apply.
 
 | Keys | Controller |
 |---|---|
 | W/A/S/D, I/J/K/L | Left stick, right stick |
-| Arrows | D-pad |
-| Enter, Backspace, X, Y | A, B, X, Y |
-| Q/E, Z/C | Shoulders, triggers |
-| F/H | Stick clicks |
-| Esc, Tab | Menu, View |
+| Arrows, E, M, Z, G | D-pad |
+| Enter/Shift, Backspace/R, Space/X, F | A, B, X, Y |
+| Tab, Q | LB, RB |
+| Ctrl, C/H | L3, R3 |
+| Esc/P, V | Menu, View |
+| Mouse motion, left/right/middle button | Right stick, RT/LT/R3 |
 
-`VICTORY_KBM_PC=1` adds a PC-style keyboard and mouse layout. The full layout,
-mouse-lock keys, DualSense/DualShock details and controller settings are in
-[docs/CONTROLS.md](docs/CONTROLS.md).
+The full layout, mouse-lock keys, DualSense/DualShock details and controller
+settings are in [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## Benchmark
 

@@ -43,7 +43,6 @@ Set `VICTORY_GAMERTAG` in `run.conf` to change the local display name returned b
 
 | Setting | Default | Values | Effect |
 |---|---|---|---|
-| `VICTORY_KBM_PC` | unset | 0, 1 | PC-style keyboard and mouse (see [Controls](CONTROLS.md)) |
 | `VICTORY_DUALSENSE` | unset | 0, 1 | DualSense on USB: light bar, adaptive triggers and haptics |
 | `VICTORY_DUALSHOCK` | unset | 0, 1 | DualShock 4 on USB or Bluetooth: light bar colours only |
 | `VICTORY_RUMBLE_GAIN` | `2` | 0.5 to 8 | Controller motor strength |

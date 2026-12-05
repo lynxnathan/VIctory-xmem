@@ -350,10 +350,6 @@ VICTORY_REUSE_GUEST_PAGES=0
 
 # group: Misc
 
-# PC-style keyboard and mouse controls (see Controls in the README).
-# label: PC keyboard and mouse
-VICTORY_KBM_PC=
-
 # A DualSense on USB: the PS5 build's light bar, adaptive triggers and haptics
 # (see Controls in the README).
 # label: DualSense features

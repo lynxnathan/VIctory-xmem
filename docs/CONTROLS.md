@@ -2,45 +2,49 @@
 
 [Back to README](../README.md)
 
-A connected controller works, as does the keyboard while the window has focus.
+Keyboard, mouse and a controller all drive the same stand-in pad, and the title
+sees a pad: one layout, no modes. What each key is on the pad is fixed, and the
+title's own bindings decide what that means in play, in menus, in vehicles, in
+cutscenes and in scripted scenes.
 
-### Default keyboard layout
+Prompts are the pad's (controller glyphs) for now.
 
-| Keys | Controller |
-|---|---|
-| W/A/S/D, I/J/K/L | Left stick, right stick |
-| Arrows | D-pad |
-| Enter, Backspace, X, Y | A, B, X, Y |
-| Q/E, Z/C | Shoulders, triggers |
-| F/H | Stick clicks |
-| Esc, Tab | Menu, View |
+### Keys
 
-### PC-style layout (`VICTORY_KBM_PC=1`)
-
-| Input | Controller |
+| Keys | Pad |
 |---|---|
 | W/A/S/D | Left stick |
-| I/J/K/L | Right stick fallback |
-| Mouse | Right stick when locked |
-| `F2`, backtick/tilde or `F6` | Toggles mouse lock |
-| Left / right mouse | RT / LT |
-| Left Shift / Right Shift, Enter | A |
+| I/J/K/L | Right stick |
+| Up, Down, Left, Right arrows | D-pad up, down, left, right |
+| M | D-pad up |
+| Z | D-pad down |
+| G | D-pad left |
+| E | D-pad right |
+| Enter, Left Shift, Right Shift | A |
+| Backspace, R | B |
 | Space, X | X |
-| R, Backspace | B |
 | F | Y |
 | Tab | LB |
 | Q | RB |
-| Left Ctrl / Right Ctrl | L3 |
-| C, Caps Lock, H, middle mouse | R3 |
-| E, Right arrow | D-pad Right |
-| Up arrow, M | D-pad Up |
-| Down arrow, Z | D-pad Down |
-| Left arrow, G | D-pad Left |
-| Esc | Menu (also unlocks the mouse) |
-| P | Pause/Map (also unlocks the mouse) |
+| Left Ctrl, Right Ctrl | L3 |
+| C, Caps Lock, H | R3 |
+| Esc, P | Menu |
 | V | View |
 
+### Mouse
+
+| Input | Pad |
+|---|---|
+| Motion (while locked) | Right stick |
+| Left button | RT (shoot, gas) |
+| Right button | LT (aim, brake-reverse) |
+| Middle button | R3 |
+| `F2`, backtick/tilde or `F6` | Toggles mouse lock |
+| Esc | Releases the mouse (and is Menu) |
+
 `VICTORY_MOUSE_SENS` scales mouse look; `VICTORY_MOUSE_INVERT_Y=1` inverts Y.
+
+The menus are the console's: use the keyboard there (arrows, Enter, Backspace).
 
 ### DualSense (`VICTORY_DUALSENSE=1`)
 
@@ -51,6 +55,11 @@ A connected controller works, as does the keyboard while the window has focus.
 - Light bar and trigger output goes through `/dev/hidrawN`, which **must be
   writable by you** (Steam's udev rules do this).
 - Haptics use channels 3 and 4 of the controller's USB audio device.
+- `VICTORY_DUALSENSE_ICONS_PATH` points at PlayStation button prompts and a
+  DualSense controller picture built from your own copies with
+  [`tools/dualsense-icons.py`](../tools/dualsense-icons.py). See
+  [PlayStation button prompts](DUALSENSE-ICONS.md). Without it the Xbox icons
+  stay.
 - **Haptics need wired USB.** Light bar and triggers over Bluetooth are untested.
 
 ### DualShock 4 (`VICTORY_DUALSHOCK=1`)
