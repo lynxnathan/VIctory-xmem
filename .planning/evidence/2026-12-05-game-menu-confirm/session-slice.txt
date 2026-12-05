@@ -1,0 +1,103 @@
+2026-12-05T18:40:29.645628Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:29.689546Z DEBUG keyboard_events: key event in n=217 source=0x5700 key=0x57 kind=7 value=1.0 forward=true
+2026-12-05T18:40:29.689847Z DEBUG keyboard_events: key translated: context key=0x57 kind=7 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:29.689887Z DEBUG keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:29.689926Z  INFO keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:29.689955Z DEBUG keyboard_events: key event to the title's buffer n=217 taken=217 took=true key=0x57 kind=7 value=1.0
+2026-12-05T18:40:29.696013Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.397178Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.439258Z DEBUG keyboard_events: key event in n=218 source=0x5700 key=0x57 kind=11 value=0.0 forward=true
+2026-12-05T18:40:30.439393Z DEBUG keyboard_events: key translated: context key=0x57 kind=11 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:30.439556Z DEBUG keyboard_events: key released key=0x57 held=1
+2026-12-05T18:40:30.439596Z DEBUG keyboard_events: key event to the title's buffer n=218 taken=218 took=true key=0x57 kind=11 value=0.0
+2026-12-05T18:40:30.448057Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.710504Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.745054Z DEBUG keyboard_events: key event in n=219 source=0x5700 key=0x57 kind=7 value=1.0 forward=true
+2026-12-05T18:40:30.745130Z DEBUG keyboard_events: key translated: context key=0x57 kind=7 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:30.745157Z DEBUG keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:30.745176Z  INFO keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:30.745289Z DEBUG keyboard_events: key event to the title's buffer n=219 taken=219 took=true key=0x57 kind=7 value=1.0
+2026-12-05T18:40:30.753055Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.844960Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.890688Z DEBUG keyboard_events: key event in n=220 source=0x5700 key=0x57 kind=11 value=0.0 forward=true
+2026-12-05T18:40:30.890765Z DEBUG keyboard_events: key translated: context key=0x57 kind=11 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:30.890794Z DEBUG keyboard_events: key released key=0x57 held=1
+2026-12-05T18:40:30.891112Z DEBUG keyboard_events: key event to the title's buffer n=220 taken=220 took=true key=0x57 kind=11 value=0.0
+2026-12-05T18:40:30.895051Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.913926Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.960615Z DEBUG keyboard_events: key event in n=221 source=0x5700 key=0x57 kind=7 value=1.0 forward=true
+2026-12-05T18:40:30.960749Z DEBUG keyboard_events: key translated: context key=0x57 kind=7 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:30.960786Z DEBUG keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:30.961011Z  INFO keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:30.963961Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:30.963970Z DEBUG keyboard_events: key event to the title's buffer n=221 taken=221 took=true key=0x57 kind=7 value=1.0
+2026-12-05T18:40:30.980940Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.022577Z DEBUG keyboard_events: key event in n=222 source=0x5700 key=0x57 kind=11 value=0.0 forward=true
+2026-12-05T18:40:31.022665Z DEBUG keyboard_events: key translated: context key=0x57 kind=11 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:31.022694Z DEBUG keyboard_events: key released key=0x57 held=1
+2026-12-05T18:40:31.022716Z DEBUG keyboard_events: key event to the title's buffer n=222 taken=222 took=true key=0x57 kind=11 value=0.0
+2026-12-05T18:40:31.030433Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.107193Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.151830Z DEBUG keyboard_events: key event in n=223 source=0x5700 key=0x57 kind=7 value=1.0 forward=true
+2026-12-05T18:40:31.151931Z DEBUG keyboard_events: key translated: context key=0x57 kind=7 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:31.151978Z DEBUG keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:31.152018Z  INFO keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:31.152048Z DEBUG keyboard_events: key event to the title's buffer n=223 taken=223 took=true key=0x57 kind=7 value=1.0
+2026-12-05T18:40:31.158080Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.168878Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.228701Z DEBUG keyboard_events: key event in n=224 source=0x5700 key=0x57 kind=11 value=0.0 forward=true
+2026-12-05T18:40:31.229611Z DEBUG keyboard_events: key translated: context key=0x57 kind=11 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:31.229686Z DEBUG keyboard_events: key released key=0x57 held=1
+2026-12-05T18:40:31.229763Z DEBUG keyboard_events: key event to the title's buffer n=224 taken=224 took=true key=0x57 kind=11 value=0.0
+2026-12-05T18:40:31.235215Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.253124Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.300035Z DEBUG keyboard_events: key event in n=225 source=0x5700 key=0x57 kind=7 value=1.0 forward=true
+2026-12-05T18:40:31.300123Z DEBUG keyboard_events: key translated: context key=0x57 kind=7 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:31.300155Z DEBUG keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:31.300204Z  INFO keyboard_events: key sent as its active action's pad source key=0x57 action=0xb9f544b0 source=0x300c chord=1 value=1.0
+2026-12-05T18:40:31.300234Z DEBUG keyboard_events: key event to the title's buffer n=225 taken=225 took=true key=0x57 kind=7 value=1.0
+2026-12-05T18:40:31.302194Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.319145Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=1.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.363905Z DEBUG keyboard_events: key event in n=226 source=0x5700 key=0x57 kind=11 value=0.0 forward=true
+2026-12-05T18:40:31.363977Z DEBUG keyboard_events: key translated: context key=0x57 kind=11 in_menu=false in_veh=true play=12 menu=6
+2026-12-05T18:40:31.364028Z DEBUG keyboard_events: key released key=0x57 held=1
+2026-12-05T18:40:31.364055Z DEBUG keyboard_events: key event to the title's buffer n=226 taken=226 took=true key=0x57 kind=11 value=0.0
+2026-12-05T18:40:31.368331Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.565490Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="57" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.726177Z DEBUG keyboard_events: key event in n=227 source=0x5700 key=0x57 kind=7 value=1.0 forward=true
+2026-12-05T18:40:31.726297Z DEBUG keyboard_events: key translated: context key=0x57 kind=7 in_menu=false in_veh=false play=12 menu=6
+2026-12-05T18:40:31.727037Z DEBUG keyboard_events: key sent as its active action's pad source key=0x57 action=0x0dc15add source=0x3000 chord=1 value=1.0
+2026-12-05T18:40:31.727713Z  INFO keyboard_events: key sent as its active action's pad source key=0x57 action=0x0dc15add source=0x3000 chord=1 value=1.0
+2026-12-05T18:40:31.727768Z DEBUG keyboard_events: key event to the title's buffer n=227 taken=227 took=true key=0x57 kind=7 value=1.0
+2026-12-05T18:40:31.746317Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=-0.0 rt=-0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=false
+2026-12-05T18:40:31.875265Z DEBUG keyboard_events: key event in n=228 source=0x5700 key=0x57 kind=11 value=0.0 forward=true
+2026-12-05T18:40:31.875410Z DEBUG keyboard_events: key translated: context key=0x57 kind=11 in_menu=false in_veh=false play=12 menu=6
+2026-12-05T18:40:31.875438Z DEBUG keyboard_events: key released key=0x57 held=1
+2026-12-05T18:40:31.875463Z DEBUG keyboard_events: key event to the title's buffer n=228 taken=228 took=true key=0x57 kind=11 value=0.0
+2026-12-05T18:40:32.015499Z  INFO keyboard_events: input context changed menu=true map=false wheel=false veh=false walking=false menu_actions=["0x43dbf61f", "0x308588e6", "0x911cb09e", "0x4403f97f"]
+2026-12-05T18:40:41.951740Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="0d" pads=0 one_pad=true stand_in_active=true menu=true
+2026-12-05T18:40:41.983019Z DEBUG keyboard_events: key event in n=229 source=0xd00 key=0xd kind=7 value=1.0 forward=true
+2026-12-05T18:40:41.983088Z DEBUG keyboard_events: key translated: context key=0xd kind=7 in_menu=true in_veh=false play=6 menu=4
+2026-12-05T18:40:41.983142Z  WARN keyboard_events: key press dropped: no active action with a pad source key=0xd in_menu=true in_veh=false actions=10 held=0
+2026-12-05T18:40:41.983187Z DEBUG keyboard_events: key event to the title's buffer n=229 taken=229 took=true key=0xd kind=7 value=1.0
+2026-12-05T18:40:42.507748Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=true
+2026-12-05T18:40:42.535763Z DEBUG keyboard_events: key event in n=230 source=0xd00 key=0xd kind=11 value=0.0 forward=true
+2026-12-05T18:40:42.535856Z DEBUG keyboard_events: key translated: context key=0xd kind=11 in_menu=true in_veh=false play=6 menu=4
+2026-12-05T18:40:42.535905Z DEBUG keyboard_events: key released key=0xd held=0
+2026-12-05T18:40:42.535935Z DEBUG keyboard_events: key event to the title's buffer n=230 taken=230 took=true key=0xd kind=11 value=0.0
+2026-12-05T18:40:42.549632Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="0d" pads=0 one_pad=true stand_in_active=true menu=true
+2026-12-05T18:40:42.583388Z DEBUG keyboard_events: key event in n=231 source=0xd00 key=0xd kind=7 value=1.0 forward=true
+2026-12-05T18:40:42.583856Z DEBUG keyboard_events: key translated: context key=0xd kind=7 in_menu=true in_veh=false play=6 menu=4
+2026-12-05T18:40:42.583899Z  WARN keyboard_events: key press dropped: no active action with a pad source key=0xd in_menu=true in_veh=false actions=10 held=0
+2026-12-05T18:40:42.583928Z DEBUG keyboard_events: key event to the title's buffer n=231 taken=231 took=true key=0xd kind=7 value=1.0
+2026-12-05T18:40:42.695444Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=true
+2026-12-05T18:40:42.730495Z DEBUG keyboard_events: key event in n=232 source=0xd00 key=0xd kind=11 value=0.0 forward=true
+2026-12-05T18:40:42.730701Z DEBUG keyboard_events: key translated: context key=0xd kind=11 in_menu=true in_veh=false play=6 menu=4
+2026-12-05T18:40:42.731322Z DEBUG keyboard_events: key released key=0xd held=0
+2026-12-05T18:40:42.731681Z DEBUG keyboard_events: key event to the title's buffer n=232 taken=232 took=true key=0xd kind=11 value=0.0
+2026-12-05T18:40:43.342539Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="a4" pads=0 one_pad=true stand_in_active=true menu=true
+2026-12-05T18:40:43.369827Z DEBUG keyboard_events: key event in n=233 source=0xa400 key=0xa4 kind=7 value=1.0 forward=true
+2026-12-05T18:40:43.369928Z DEBUG keyboard_events: key event to the title's buffer n=233 taken=233 took=true key=0xa4 kind=7 value=1.0
+2026-12-05T18:40:43.492396Z DEBUG gameinput: stand-in pad changed buttons=0x0 lt=0.0 rt=0.0 lx=0.0 ly=0.0 rx=0.0 ry=0.0 keys="" pads=0 one_pad=true stand_in_active=true menu=true
+2026-12-05T18:40:43.525241Z DEBUG keyboard_events: key event in n=234 source=0xa400 key=0xa4 kind=11 value=0.0 forward=true
+2026-12-05T18:40:43.527756Z DEBUG keyboard_events: key event to the title's buffer n=234 taken=234 took=true key=0xa4 kind=11 value=0.0
