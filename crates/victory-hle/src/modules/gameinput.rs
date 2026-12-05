@@ -777,6 +777,9 @@ struct State {
     /// Latched map zoom direction (1=RT in / 2=LT out) and expiry timestamp (us).
     #[cfg(windows)]
     zoom_hold: (u8, u64),
+    /// The last stand-in pad and keys logged (`VICTORY_LOG=gameinput=debug`):
+    /// the reading a scene that polls the pad sees, and what made it.
+    logged_pad: Option<(PadState, Vec<u8>)>,
 }
 
 pub(crate) struct Hub {
@@ -834,6 +837,7 @@ impl Hub {
                 wheel_hold: (0, 0),
                 #[cfg(windows)]
                 zoom_hold: (0, 0),
+                logged_pad: None,
             }),
             returned: Condvar::new(),
         }));
@@ -1044,6 +1048,29 @@ impl State {
             now,
             key_steer_ms(),
         );
+        // What a scene that polls the pad reading gets, and the keys behind it:
+        // logged on change, so a press that never appears here is one the pad
+        // never carried, not one the title dropped.
+        let vks: Vec<u8> = keys.iter().map(|k| k.virtual_key).collect();
+        if self.logged_pad.as_ref() != Some(&(stand_in, vks.clone())) {
+            tracing::debug!(
+                target: "gameinput",
+                buttons = format_args!("{:#x}", stand_in.buttons),
+                lt = stand_in.left_trigger,
+                rt = stand_in.right_trigger,
+                lx = stand_in.left_x,
+                ly = stand_in.left_y,
+                rx = stand_in.right_x,
+                ry = stand_in.right_y,
+                keys = vks.iter().map(|vk| format!("{vk:02x}")).collect::<Vec<_>>().join(","),
+                pads = pads.iter().filter(|p| p.is_some()).count(),
+                one_pad = one_pad,
+                stand_in_active = one_pad || pads.iter().all(Option::is_none),
+                menu = victory_loader::keyboard_events::IN_MENU.load(Ordering::Relaxed),
+                "stand-in pad changed"
+            );
+            self.logged_pad = Some((stand_in, vks));
+        }
         if one_pad {
             let pad = pads.into_iter().flatten().fold(stand_in, merged);
             self.update(devices, FALLBACK, Some(Value::Pad(pad)), now, &mut events);

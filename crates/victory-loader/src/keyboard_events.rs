@@ -60,6 +60,9 @@ unsafe extern "system" fn relay(me: *mut c_void, event: *const Event) {
     // SAFETY: `me` is our leaked `Relay`; `event` the title's, for this call.
     let (me, e) = unsafe { (&*me.cast::<Relay>(), *event) };
     let n = SEEN.fetch_add(1, Ordering::Relaxed) + 1;
+    // Every event, not just the sampled ones below: an input trace needs the
+    // one press that went wrong, and it may be any of them.
+    tracing::debug!(target: "keyboard_events", n, source = format_args!("{:#x}", e.source), key = format_args!("{:#x}", e.source >> 8), kind = e.kind, value = e.value, forward = me.forward, "key event in");
     if !me.forward {
         if n <= 64 || n.is_power_of_two() {
             tracing::info!(target: "keyboard_events", n, source = format_args!("{:#x}", e.source), key = format_args!("{:#x}", e.source >> 8), kind = e.kind, value = e.value, "keyboard event (not forwarded)");
@@ -75,6 +78,7 @@ unsafe extern "system" fn relay(me: *mut c_void, event: *const Event) {
         release_all_held(true);
     }
     if menu_open {
+        tracing::debug!(target: "keyboard_events", n, key = format_args!("{:#x}", e.source >> 8), kind = e.kind, "key event dropped: the settings menu is open");
         return;
     }
     // SAFETY: on the title's thread, with the title's handler and object.
@@ -92,6 +96,7 @@ unsafe extern "system" fn relay(me: *mut c_void, event: *const Event) {
     } else {
         TAKEN.load(Ordering::Relaxed)
     };
+    tracing::debug!(target: "keyboard_events", n, taken, took, key = format_args!("{:#x}", e.source >> 8), kind = e.kind, value = e.value, "key event to the title's buffer");
     if n <= 64 || n.is_power_of_two() {
         tracing::info!(target: "keyboard_events", n, taken, took, source = format_args!("{:#x}", e.source), key = format_args!("{:#x}", e.source >> 8), kind = e.kind, value = e.value, "keyboard event to the title's buffer");
     }
@@ -1060,6 +1065,7 @@ fn resolve_active_sources(
             read32(desc + 4) as usize
         };
         if rec_count == 0 {
+            tracing::debug!(target: "keyboard_events", action = format_args!("{id:#010x}"), state = format_args!("{:#x}", read32(action + 0x158)), "active action has no binding records: passed over");
             continue;
         }
         let is_chord = read(entry) == base + CHORD_ENTRY_VTABLE;
@@ -1122,12 +1128,14 @@ unsafe fn translate(me: &Relay, e: &Event) {
         return;
     }
     // In play only the play actions; in a menu the menu actions first.
+    let (play_n, menu_n) = (play.len(), menu.len());
     let actions: Vec<u32> = if in_menu {
         menu.iter().chain(play.iter()).copied().collect()
     } else {
         play
     };
     let in_veh = !in_menu && IN_VEHICLE.load(Ordering::Relaxed);
+    tracing::debug!(target: "keyboard_events", key = format_args!("{key:#x}"), kind = e.kind, in_menu, in_veh, play = play_n, menu = menu_n, "key translated: context");
     let send = |source: u32, kind: u32, value: f32| {
         let final_val = if kind == 3 {
             if in_veh && source == 0x3010 {
@@ -1188,6 +1196,7 @@ unsafe fn translate(me: &Relay, e: &Event) {
     match e.kind {
         7 => {
             if held.iter().any(|h| h.key == key) {
+                tracing::debug!(target: "keyboard_events", key = format_args!("{key:#x}"), "key pressed again while held: left as it is");
                 return;
             }
             if let Some((id, sources)) = resolve_active_sources(base, &actions, in_menu) {
@@ -1209,13 +1218,20 @@ unsafe fn translate(me: &Relay, e: &Event) {
                 let (source, value) = (sources[0].0, sources[0].2);
                 let chord = sources.len();
                 apply_press_many(&mut held, key, &sources, send);
+                tracing::debug!(target: "keyboard_events", key = format_args!("{key:#x}"), action = format_args!("{id:#010x}"), source = format_args!("{source:#x}"), chord, value, "key sent as its active action's pad source");
                 static SAID: AtomicU64 = AtomicU64::new(0);
                 if SAID.fetch_add(1, Ordering::Relaxed) < 2000 {
                     tracing::info!(target: "keyboard_events", key = format_args!("{key:#x}"), action = format_args!("{id:#010x}"), source = format_args!("{source:#x}"), chord, value, "key sent as its active action's pad source");
                 }
+            } else {
+                // The press goes nowhere: no action the title had active at
+                // this instant has a pad source. This is the line a dead
+                // confirm button leaves behind.
+                tracing::warn!(target: "keyboard_events", key = format_args!("{key:#x}"), in_menu, in_veh, actions = actions.len(), held = held.len(), "key press dropped: no active action with a pad source");
             }
         }
         11 => {
+            tracing::debug!(target: "keyboard_events", key = format_args!("{key:#x}"), held = held.len(), "key released");
             {
                 let mut wh = WHEEL_HOLD.lock().unwrap_or_else(|p| p.into_inner());
                 if wh.is_some_and(|(k, _, _)| k == key) {
