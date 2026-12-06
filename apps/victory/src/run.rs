@@ -217,6 +217,9 @@ pub fn run(
     drop(original);
     victory_hle::runtime::set_main_image(image.base());
     victory_hle::runtime::set_image_path(image.base(), exe);
+    // In a vehicle or on foot, from the title's own action table: W/S are the
+    // pedals in a car and movement on foot.
+    victory_loader::vehicle::start(image.base());
     println!(
         "mapped at      {:#x} (preferred {:#x})",
         image.base(),

@@ -105,13 +105,22 @@ const BUTTONS: [(u8, u32); 26] = [
 /// doing; a pad's state does not either.
 #[cfg(any(windows, test))]
 fn keyboard_pad(keys: &[KeyState]) -> PadState {
+    keyboard_pad_in(keys, victory_loader::vehicle::in_vehicle())
+}
+
+/// The keys as the pad, with W/S as the pedals in a vehicle (RT/LT, as the
+/// console's pad has them) and as movement on foot.
+#[cfg(any(windows, test))]
+fn keyboard_pad_in(keys: &[KeyState], driving: bool) -> PadState {
     let down = |vk| keys.iter().any(|key| key.virtual_key == vk);
     let axis = |positive, negative| {
         f32::from(u8::from(down(positive))) - f32::from(u8::from(down(negative)))
     };
     let mut pad = PadState {
         left_x: axis(b'D', b'A'),
-        left_y: axis(b'W', b'S'),
+        left_y: if driving { 0.0 } else { axis(b'W', b'S') },
+        left_trigger: if driving { f32::from(u8::from(down(b'S'))) } else { 0.0 },
+        right_trigger: if driving { f32::from(u8::from(down(b'W'))) } else { 0.0 },
         right_x: axis(b'L', b'J'),
         right_y: axis(b'I', b'K'),
         ..PadState::default()
@@ -1982,6 +1991,23 @@ mod tests {
         rumble(&hub.devices[FALLBACK], &[1.0; 4]);
         rumble(device, std::ptr::null());
         assert_eq!(host.lock().unwrap().rumble, [(2, 32767, 65535), (2, 0, 0)]);
+    }
+
+    /// In a vehicle W and S are the pedals, as LMB/RMB are (RT/LT); on foot they
+    /// move, and the triggers stay at rest.
+    #[test]
+    fn w_and_s_are_the_pedals_in_a_vehicle() {
+        let w = vec![key(b'W')];
+        let s = vec![key(b'S')];
+        let w_in_car = keyboard_pad_in(&w, true);
+        assert_eq!((w_in_car.right_trigger, w_in_car.left_trigger), (1.0, 0.0));
+        assert_eq!(w_in_car.left_y, 0.0);
+        let s_in_car = keyboard_pad_in(&s, true);
+        assert_eq!((s_in_car.right_trigger, s_in_car.left_trigger), (0.0, 1.0));
+        let w_on_foot = keyboard_pad_in(&w, false);
+        assert_eq!((w_on_foot.left_y, w_on_foot.right_trigger), (1.0, 0.0));
+        let s_on_foot = keyboard_pad_in(&s, false);
+        assert_eq!((s_on_foot.left_y, s_on_foot.left_trigger), (-1.0, 0.0));
     }
 
     /// GTA V / VI PC-style keys, as the pad's own buttons and sticks: one

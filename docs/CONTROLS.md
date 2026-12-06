@@ -13,7 +13,7 @@ Prompts are the pad's (controller glyphs) for now.
 
 | Keys | Pad |
 |---|---|
-| W/A/S/D | Left stick |
+| W/A/S/D | Left stick (in a vehicle: W/S are the pedals, RT/LT, as LMB/RMB are) |
 | I/J/K/L | Right stick |
 | Up, Down, Left, Right arrows | D-pad up, down, left, right |
 | M | D-pad up |

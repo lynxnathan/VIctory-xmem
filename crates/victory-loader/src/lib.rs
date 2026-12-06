@@ -40,6 +40,7 @@ mod profile;
 pub(crate) mod publish;
 pub mod range_allocator;
 pub mod resolution;
+pub mod vehicle;
 pub mod resolve;
 #[cfg(windows)]
 mod stacks;
