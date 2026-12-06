@@ -137,7 +137,7 @@ takes precedence over `VICTORY_WARM_JOBS`.
 | Setting | Default | Values | Effect |
 |---|---|---|---|
 | `VICTORY_PLACED_COPIED` | unset | 0, 1 | Shares GPU-written mips with compatible placed views, including views made after a copy |
-| `VICTORY_KEEP_GPU_WRITTEN` | unset | 0, 1 | Keeps GPU-written mips through deferred uploads. `VICTORY_PLACED_COPIED=1` enables it unless this is set to `0` |
+| `VICTORY_KEEP_GPU_WRITTEN` | unset | 0, 1 | Deferred uploads preserve mips written by earlier GPU submissions by default. `1` also refreshes CPU-backed mips in new uploads after a GPU copy. `VICTORY_PLACED_COPIED=1` selects that behavior when unset. `0` disables the protection for comparison. |
 | `VICTORY_REPAIR_EMPTY_TEXTURE_VIEW` | `0` | 0, 1 | Keeps newly placed sampled texture slots on the neutral stand-in until their native graphics or copy-queue upload fence proves their mips are filled |
 | `VICTORY_FENCED_TEXTURE_HANDOFF` | `0` | 0, 1 | Gates texture descriptor handoffs, donor stand-in copies, and mip-upgrade remakes on native GPU upload proof, and seeds new canonical texture slots with the neutral stand-in |
 | `VICTORY_KEEP_BUFFERS` | unset | 0, 1 | Keeps a buffer slot's previous host view until a draw or heap pass mirrors the new view instead of writing null in between. Enabled when `VICTORY_FENCED_TEXTURE_HANDOFF=1` unless set to `0` |
