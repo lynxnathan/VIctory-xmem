@@ -82,6 +82,11 @@ pub fn run(
     use victory_hle::{HleResolver, HostPolicy};
     use victory_loader::{BindReport, UnimplementedPolicy, WithTitleDlls};
 
+    // `VICTORY_FRAME_INTERVAL_MS=display`: cap the frame clock at the screen's
+    // own rate, whatever it is (VICTORY_FRAME_INTERVAL_MS keeps its meaning).
+    #[cfg(windows)]
+    victory_loader::frame_rate::resolve_display_interval();
+
     // lsfg-vk (frame generation layer, on when run.sh was given LSFGVK_PROFILE or LSFG_PROCESS) for this
     // process alone. The Windows-side environment set here is what Wine hands our children (pipeline
     // workers, probes): their Vulkan devices have no swapchain (lsfg-vk 1.0 refuses those) and the layer

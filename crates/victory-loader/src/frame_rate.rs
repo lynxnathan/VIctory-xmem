@@ -69,6 +69,61 @@ pub(crate) fn parse_interval_ms(spec: &str) -> Option<f64> {
         .filter(|ms| ms.is_finite() && (0.0..=1000.0).contains(ms))
 }
 
+/// The refresh rate assumed when Windows cannot name the current display's.
+pub const FALLBACK_HZ: u32 = 60;
+
+/// The current display's refresh rate, from the desktop mode Windows reports
+/// (0 and 1 there mean "hardware default", not a rate).
+#[cfg(windows)]
+pub fn display_refresh_hz() -> u32 {
+    use windows_sys::Win32::Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW};
+    // SAFETY: a zeroed DEVMODEW of the size we set is what the call expects.
+    let mut mode: DEVMODEW = unsafe { std::mem::zeroed() };
+    mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+    // SAFETY: the null device asks about the current display; `mode` is ours.
+    let ok = unsafe { EnumDisplaySettingsW(std::ptr::null(), ENUM_CURRENT_SETTINGS, &mut mode) };
+    let hz = mode.dmDisplayFrequency;
+    if ok != 0 && (24..=1000).contains(&hz) {
+        hz
+    } else {
+        FALLBACK_HZ
+    }
+}
+
+/// The display's rate away from Windows (where there is no title either).
+#[cfg(not(windows))]
+pub fn display_refresh_hz() -> u32 {
+    FALLBACK_HZ
+}
+
+/// The interval for a rate, in milliseconds.
+pub fn interval_ms_for(hz: u32) -> f64 {
+    1000.0 / f64::from(if hz == 0 { FALLBACK_HZ } else { hz })
+}
+
+/// `VICTORY_FRAME_INTERVAL_MS=display`: the frame interval is the screen's own
+/// rate, so our clock never waits longer than one refresh. Replaces the value
+/// in the process environment, which our frame clock and the title's patched
+/// rate both read; returns the interval it set, if that is what was asked.
+pub fn resolve_display_interval() -> Option<f64> {
+    let spec = std::env::var("VICTORY_FRAME_INTERVAL_MS").ok()?;
+    if !spec.trim().eq_ignore_ascii_case("display") {
+        return None;
+    }
+    let hz = display_refresh_hz();
+    let ms = interval_ms_for(hz);
+    // SAFETY: called from `run` before any thread of ours starts.
+    unsafe {
+        std::env::set_var("VICTORY_FRAME_INTERVAL_MS", format!("{ms:.6}"));
+    }
+    tracing::info!(
+        hz,
+        ms,
+        "frame interval: the display's own rate (VICTORY_FRAME_INTERVAL_MS=display)"
+    );
+    Some(ms)
+}
+
 /// The frame rate the title is given for an interval: `1000 / ms` rounded
 /// (16.667 → 60, 8.333 → 120, 33.333 → 30), 0 for no wait (the title's own
 /// "no limit"). `VICTORY_TITLE_FPS=<rate>` gives it outright, `off` leaves the
@@ -270,6 +325,17 @@ mod tests {
         assert_eq!(title_rate(16.667, Some("off")), None);
         assert_eq!(title_rate(0.0, Some("90")), Some(90));
         assert_eq!(title_rate(0.0, Some("lots")), None);
+    }
+
+    /// `display`: the interval is the screen's rate and the title gets that
+    /// rate back, so its own 30 Hz limiter is patched away.
+    #[test]
+    fn a_display_interval_is_the_screens_rate() {
+        assert!((interval_ms_for(144) - 6.944_444).abs() < 1e-6);
+        assert!((interval_ms_for(60) - 16.666_666).abs() < 1e-6);
+        assert_eq!(interval_ms_for(0), interval_ms_for(FALLBACK_HZ));
+        assert_eq!(title_rate(interval_ms_for(144), None), Some(144));
+        assert_eq!(title_rate(interval_ms_for(60), None), Some(60));
     }
 
     /// The title's own arithmetic: its 30 is the 33,333 us the log shows,
