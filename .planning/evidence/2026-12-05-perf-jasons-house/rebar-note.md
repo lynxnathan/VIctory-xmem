@@ -19,6 +19,24 @@ Room 4 016 → 12 208 MB:
 - average unchanged in the 120 s runs (22.7 vs 23.1 at 4K; within scene noise)
 - so the knob is a *tail* lever at best on 16 GiB, and a *boot-or-die* lever on 12 GiB
 
+## What already exists (the part first written down here was incomplete)
+
+- **#267** (`9166acc0`, squashed): `VICTORY_UM_CARD_MB` names the title's room directly, wins over
+  `VICTORY_CARD_KEPT_MB` (both implemented), and the **default** is
+  `max(card - 12 GiB, 30% of card)` — so a 12 GiB card gets 3.6 GiB instead of the 1 GiB floor
+  that kills it. Tested texture room 86/82, RAM floor, page yield.
+- **rdna2-3** (`93975b23`, Tim-van-Oudheusden): `VICTORY_TITLE_VRAM_MB` — the same "name the
+  room" knob under a second name, clamped to leave the host 4 GiB, plus a design doc for page
+  moves that block only their own page (`ba767e6f`).
+- **#522** (`786f5c71`): the ReBAR-aware *policy*, not just a budget — `VICTORY_VRAM_FIRST`,
+  `VICTORY_VRAM_REBAR`, per-class residency (tiles/textures/rt/bvh/buffers), 2.5 GiB headroom,
+  and panel telemetry for `gtt_fallbacks` / `cpu_read_demotions`.
+- **#369**: only the knob (`VICTORY_CARD_KEPT_MB`), default 12 GiB — no default fix.
+
+So the gap is **not a formula**. It is: two names for one knob (`UM_CARD_MB`, `TITLE_VRAM_MB`),
+one default that is safe but timid (30% vs this machine's proven 75%), and a policy PR (#522)
+that no budget knob should duplicate.
+
 ## The rule that fits both
 
 ```
@@ -31,8 +49,11 @@ room = max(card - kept, 1 GiB)
 - 8 GiB → keep 2 GiB → 6 GiB room
 
 Issue #119 proposes the same shape (`card - card/4`, or `card - 4 GiB`) and asks for an env
-override; #369 supplies the override. The gap is only the default: a fixed 12 GiB is a 16 GiB
-card's number, and it is fatal on 12 GiB.
+override; #369 supplies the override; #267 supplies both the override-for-the-room and the
+default fix. What is left is a naming/default decision upstream, and this machine's data point
+for it: 12 GiB of room on a 16 GiB card removed demotion-for-room entirely with no average
+change — so 30% is safe but leaves pressure it need not (nothing measured got worse with more
+room here; the risk is the host, and 12 GB of the card was free while the title used 3).
 
 ## Same-hardware evidence worth reusing (issue #591, RX 9070 XT + 5800X)
 
