@@ -3751,7 +3751,7 @@ fn linear_stream_production_refresh_exact() {
         STAGED[1].fetch_add(total,Relaxed);
         Staging {
             buffer,base:0,_piece:None,data,from_recheck:Default::default(),
-            footprints:vec![footprint],rows:vec![rows],layout:layout.clone(),
+            footprints:vec![footprint],rows:vec![rows],written_parts:None,layout:layout.clone(),
             mips:1,first:0,level0:0,read:size,serial:1,holds:Arc::new(Mutex::new(None)),
             once:Default::default(),bytes:total,shape:[0;4],memory,last:Mutex::default(),
             dirty:true.into(),dirty_levels:u32::MAX.into(),uploaded:Default::default(),
