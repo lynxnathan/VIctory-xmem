@@ -197,9 +197,10 @@ VICTORY_KILL_CONTINUE=
 
 # group: Performance
 
-# Frame interval in ms: 33.333 is 30 fps, 16.667 is 60, 0 is no wait.
+# Frame interval in ms: 33.333 is 30 fps, 16.667 is 60, 0 is no wait,
+# display is the screen's own rate (never wait longer than one refresh).
 # Unset follows the title.
-# choices: 0|16.667|20|33.333|50|100
+# choices: display|0|16.667|20|33.333|50|100
 # label: Frame rate limit
 VICTORY_FRAME_INTERVAL_MS=
 
