@@ -24,7 +24,6 @@ VICTORY_PAGES_SEEN=0
 VICTORY_OUTPUT=2560x1440
 VICTORY_FSR_4K=balanced
 VICTORY_FIDELITYFX_FRAMEGEN=0
-VICTORY_FRAME_INTERVAL_MS=25
 VICTORY_CARD_KEPT_MB=4096
 VICTORY_BVH_BUILDER=0
 VICTORY_LOD_SCALE=0.5
@@ -40,6 +39,12 @@ long frames >50ms: 1499
   of those 50-100ms: 1499
   above 100ms:       0
 ```
+
+## Change after this run
+
+The frame cap was taken out (`VICTORY_FRAME_INTERVAL_MS` unset: uncapped). With it, the same
+settings measure 37.3 fps average (run F). The settings as they then stood are kept in
+`profiles/5800x-rx9070xt-32gb.conf`.
 
 ## Caveat: ReBAR
 
