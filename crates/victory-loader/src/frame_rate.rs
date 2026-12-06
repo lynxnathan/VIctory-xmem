@@ -76,7 +76,9 @@ pub const FALLBACK_HZ: u32 = 60;
 /// (0 and 1 there mean "hardware default", not a rate).
 #[cfg(windows)]
 pub fn display_refresh_hz() -> u32 {
-    use windows_sys::Win32::Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW};
+    use windows_sys::Win32::Graphics::Gdi::{
+        DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW,
+    };
     // SAFETY: a zeroed DEVMODEW of the size we set is what the call expects.
     let mut mode: DEVMODEW = unsafe { std::mem::zeroed() };
     mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
