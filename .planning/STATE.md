@@ -66,7 +66,7 @@ Progress: [████░░░░░░] 40%
 
 Captured todos (GSD, `.planning/todos/pending/`):
 
-- [2026-12-06] [input] LB and RB act inverted, and LB does nothing in most menus — [todo file](.planning/todos/pending/2026-12-06-shoulder-buttons-inverted.md)
+- [2026-12-06] [input] Pin the pad button table across its four sources — [todo file](.planning/todos/pending/2026-12-06-pad-button-invariant.md)
 
 Strategic, not yet todos:
 
