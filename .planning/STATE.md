@@ -96,6 +96,13 @@ Strategic, not yet todos:
 
 ## Session Continuity
 
-Last session: 2026-12-06 06:30
-Stopped at: `feat/nadine-60` built and running (screen cap + 9 PRs + input); pushed to fork
-Resume file: .planning/evidence/2026-12-05-perf-jasons-house/report.md
+Last session: 2026-12-06 18:45
+Stopped at: the perf batch (#625 #677 #642 #643 #628 #676 #688) merged and built, then the
+captured-pointer fix and its diagnostics built; the machine is being rebooted to rule out a
+wedged XWayland/compositor cursor before testing again
+Resume file: .planning/todos/pending/2026-12-06-pointer-visible-when-captured.md
+
+After the reboot, `./run.sh play` and read the log for three new lines: `mouse capture acquired`,
+`the title put a cursor on a captured window` (fires once per capture), and
+`mouse capture not acquired` with its reason. Those three say whether the capture is held at
+all, which is the question the previous run's log could not answer.

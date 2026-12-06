@@ -40,3 +40,16 @@ Verify after a restart: the pointer is absent in the world, comes back on Esc, a
 survives the load. If it still shows, the next suspect is the compositor drawing the cursor for
 the XWayland surface regardless of the window cursor (the fix then belongs in the Wine/XWayland
 pointer-constraints path, not here).
+
+## Update 2026-12-06 18:45 — still visible, rebooting to test
+
+The blank cursor and the per-frame re-assert did not clear it: the pointer is still drawn.
+Nothing in the run's log said whether the capture was held at all — `acquire` returned in
+silence and only a toggle logged — so the next run now logs `mouse capture acquired`,
+`mouse capture not acquired` with its reason, and one line when the title's cursor had to be
+taken away. The machine is being rebooted first, to rule out a wedged XWayland/compositor
+cursor state before reading those lines.
+
+If the capture turns out never to be acquired on this session, the fix is to acquire on the
+first frame the window is foreground rather than only at window creation, on a click, or on a
+mouse move — all of which assume the window was already active when it was made.

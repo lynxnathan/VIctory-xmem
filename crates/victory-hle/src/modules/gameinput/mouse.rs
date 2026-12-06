@@ -156,6 +156,10 @@ struct Capture {
 }
 
 static CAPTURE: LazyLock<Mutex<Capture>> = LazyLock::new(|| Mutex::new(Capture::default()));
+/// Logged once per capture when the title's own cursor had to be taken away:
+/// that is the case a captured window must not show, and the one worth
+/// knowing about in a log.
+static REASSERTED: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(true);
 static RAW: OnceLock<bool> = OnceLock::new();
 
@@ -292,6 +296,14 @@ fn acquire(hwnd: HWND) {
             || wm::GetAncestor(hwnd, wm::GA_ROOT) != hwnd
             || wm::IsIconic(hwnd) != 0
     } {
+        // Why a capture was refused is the first thing to read in a log when
+        // the pointer stays on screen: the per-frame hide only runs captured.
+        tracing::debug!(
+            foreground = unsafe { wm::GetForegroundWindow() } == hwnd,
+            root = unsafe { wm::GetAncestor(hwnd, wm::GA_ROOT) } == hwnd,
+            iconic = unsafe { wm::IsIconic(hwnd) } != 0,
+            "mouse capture not acquired"
+        );
         return;
     }
     let mut state = lock(&CAPTURE);
@@ -299,6 +311,7 @@ fn acquire(hwnd: HWND) {
         return;
     }
     let Some((clip, center)) = clip_to_client(hwnd) else {
+        tracing::debug!("mouse capture not acquired: no client area");
         return;
     };
     let anchor = recenter(center);
@@ -311,6 +324,8 @@ fn acquire(hwnd: HWND) {
     };
     // An integer flag on our own window, then the invisible cursor.
     hide_cursor();
+    REASSERTED.store(false, Relaxed);
+    tracing::info!("mouse capture acquired; the pointer is hidden while it holds");
 }
 
 fn release(hwnd: HWND) {
@@ -555,6 +570,11 @@ pub(super) fn read(keys: &[KeyState]) -> PadState {
     // frame the title draws.
     // SAFETY: the thread that owns the window, which is the one that polls.
     if unsafe { wm::GetCursor() } != blank() {
+        if !REASSERTED.swap(true, Relaxed) {
+            tracing::info!(
+                "the title put a cursor on a captured window; hiding it every frame from here"
+            );
+        }
         hide_cursor();
     }
     let now = Instant::now();
