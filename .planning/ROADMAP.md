@@ -148,6 +148,30 @@ release build at real frame rates.
      with the reason recorded
 **Plans**: TBD
 
+## Performance workstream — Nadine
+
+Not in the original phase list: the title's frame rate became the second half of the
+work once input was delivered. Tracked here so both live in one timeline.
+
+- [x] **N1: 40 fps at Jason's house** — measured levers: RT off (~15%), LOD 0.5 / cull 2.5
+  (~11%), cap only with headroom (1% low 23 at 40 fps vs 27 at 30). Settings saved in
+  `profiles/5800x-rx9070xt-32gb.conf`; evidence in
+  `.planning/evidence/2026-12-05-perf-jasons-house/`.
+- [x] **N2: the frame cap, once and for all** — the screen's rate from the first frame (login,
+  videos, loading), a slower setting when one is asked; the title's own limiter patched with
+  it. `frame_cap_ms()` tested; commit `31af38b5`.
+- [x] **N3: the PR field** — triaged 178 open PRs; 9 merged clean onto `main` for the 60 fps
+  branch (`feat/nadine-60`): #385 in-flight list cap, #596 residency sticky + kick split,
+  #626 backlog staging, #650/#651 batching, #655/#665/#666 texture staging and handoff,
+  #660 mesh lane counts. Conflicts refused (not guessed): #656/#662/#657/#659/#664/#562/#361.
+- [ ] **N4: 60 fps with the same visuals** — the remaining structural cost (mesh/dispatch,
+  texture staging) lands from upstream; measure with the perf-log protocol.
+- [ ] **N5: frame swap** — `docs/DESIGN-UM-PAGE-MOVES.md` (kernel-cited), RADV frames in
+  place (probe passes), Stage 2 swap+settle next, then the dependency chunk; gate is
+  `tools/um-probe/` with the frame-reuse case.
+- [ ] **N6: the hitch census** — `tools/session-fps.sh` to emit the perf-log fields
+  (`p95`, `p99`, `1% low`, `frames >100ms`, landing waits) so any PR is comparable on tails.
+
 ## Backlog
 
 ### Phase 999.1: Frame generation HUD glitches (BACKLOG)

@@ -1,12 +1,12 @@
 ---
 gsd_state_version: '1.0'
-status: planning
+status: executing
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 3
   completed_plans: 1
-  percent: 11
+  percent: 33
 ---
 
 # Project State
@@ -17,74 +17,77 @@ See: .planning/PROJECT.md (updated 2026-12-05)
 
 **Core value:** Press A — or Enter, Space or the left mouse button where they stand for it —
 and it confirms: in every scene, the first time, every time.
-**Current focus:** Phase 1 — trace and evidence
+**Current focus:** input delivered; the second half is performance (Nadine, see ROADMAP).
 
 ## Current Position
 
-Phase: 1 of 9 (Trace and evidence)
-Plan: 1 of 3 in current phase
+Phase: 1 of 9 (Trace and evidence) — input track complete enough to ship
+Workstream: Nadine (performance), N1–N3 done, N4/N5 in progress
 Status: In progress
-Last activity: 2026-12-05 — trace landed (bc88d4a), the reported menu scene confirmed fixed
-(745ab13, 8bf04a2)
+Last activity: 2026-12-06 — 9 perf PRs merged into `feat/nadine-60`, the frame cap rewritten,
+the frame-swap design and probe landed
 
-Progress: [█░░░░░░░░░] 11%
+Progress: [████░░░░░░] 40%
 
-## Performance Metrics
+## Where the work is tracked
 
-**Velocity:**
-- Total plans completed: 1
-- Average duration: one session
-- Total execution time: —
-
-**By Phase:**
-
-| Phase | Plans | Total | Avg/Plan |
-|-------|-------|-------|----------|
-| 1 | 1 | 3 | — |
-
-**Recent Trend:**
-- Last 5 plans: 01-01 (trace)
-- Trend: —
+| Thing | Where |
+|---|---|
+| Input (the one pad, trace, capture, bit-3) | branch `feat/one-pad` (pushed to fork) |
+| 60 fps integration: main + 9 perf PRs + input + cap | branch `feat/nadine-60` (pushed) |
+| Frame swap: design, RADV frames, probe | branch `feat/um-frame-swap` (pushed) |
+| Measured evidence, Nadine report, ReBAR note | `.planning/evidence/2026-12-05-perf-jasons-house/` |
+| Input evidence (menu confirm) | `.planning/evidence/2026-12-05-game-menu-confirm/` |
+| Frame cap rule and tests | `crates/victory-loader/src/frame_rate.rs` (`frame_cap_ms`) |
+| Design (kernel-cited, not implemented past Stage 1) | `docs/DESIGN-UM-PAGE-MOVES.md` |
+| Acceptance test for page moves | `tools/um-probe/` (`run.sh`, prints PASS) |
+| Benchmark protocol (upstream) | `docs/perf-log.md` |
 
 ## Accumulated Context
 
 ### Decisions
 
-- Menus accept an action's bit-3 active state; play does not (745ab13). The play action carries
-  bit 3 too while a menu is open, so `action_playing` (bit 1) is the play/vehicle/walking
-  signal and `action_active` (1|3) is the menu signal.
-- Diagnostics build (`PROFILE=diag`) for traces; the release build caps logging at info and is
-  what frame-rate fidelity is judged on.
-- The reported scene was reproduced with a traced run rather than guessed at; the press dropped
-  at `resolve_active_sources`, and the click never arrived at all.
+- Menus accept an action's bit-3 active state; play does not (745ab13) — since superseded by
+  deleting the action layer entirely (ad9b6e4, one pad).
+- The cap is the screen's rate from the first frame; a setting applies only when it is slower
+  (31af38b5). `frame_cap_ms()` unit-tested; `title` is the escape hatch.
+- `VICTORY_CARD_KEPT_MB=4096` locally is a stopgap: the real fix is upstream's
+  `VICTORY_UM_CARD_MB` + `max(card−12 GiB, 30%)` default (#267), `VICTORY_TITLE_VRAM_MB`
+  (rdna2-3), and #522's ReBAR-aware residency. Do not add a fourth knob.
+- The hitch work is structural and mostly upstream: #385 (landing waits), #596 (kick hold),
+  #626/#655/#665/#666 (texture staging), #660 (mesh), #303/#552 (residency). Our contribution
+  is measurement, not another patch.
+- The frame swap is the deep fix: page moves must not fence the shared root reservation
+  (design doc, sections 5–6).
 
 ### Pending Todos
 
-- Phase 1: log → timeline tool; evidence pack finished (README + slice committed)
-- Backlog 999.1: frame-generation HUD glitches (blurry/vsync-like components), parked
+- N5 Stage 2: fixed-domain frames, swap + settle, `PKT3_DMA_DATA` copy IB, `PROT_NONE` at the
+  CPU aliases; extend `tools/um-probe` with the frame-reuse case; then Stage 3 (dependency
+  chunk, release `bo_lock` after the copy submit).
+- N6: extend `tools/session-fps.sh` to the perf-log fields.
+- Resolve-or-refuse the conflicting PRs: #361 (bench custom), #562 (residency on #596),
+  #656/#662/#657/#659/#664.
+- Backlog 999.1: frame-generation HUD glitches (blurry/vsync-like components).
 
 ### Blockers/Concerns
 
-- `tests/load_probe` fails under Wine on a backslash manifest path — environment, not input;
-  the loader's 86 lib tests pass.
-- `victory-hle` 162 passed, 2 failed on this host: `net::only_loopback_is_reachable`
-  (`ws2_32.dll lacks WSAConnectByList`, a Wine gap) and
-  `xgamesave::a_kept_blob_past_the_link_limit_is_copied`. Every gameinput, mouse and pad test
-  passes (`keys_feed_the_keyboard_and_the_stand_in_pad`, `held_axes_join_the_stand_in`,
-  `arrow_keys_are_the_dpad`, `frame_sync_motion_...`).
-- `victory-loader`: 86 lib tests passed; `tests/load_probe` fails on a backslash manifest path
-  under Wine (environment).
+- The game runs the **installed** RADV (`deps/mesa-inst`); the frame refactor exists only in
+  `deps/mesa/build`, so tonight's build measures the PRs, not the swap.
+- `tests/load_probe` fails under Wine on a backslash manifest path (environment).
+- `victory-hle` 162 passed, 2 failed on this host: `net` (`WSAConnectByList` missing) and
+  `xgamesave` (link limit) — not ours.
+- `victory-loader` 83 passed after the input layer left (three tests went with it).
 
 ## Deferred Items
 
 | Category | Item | Status | Deferred At | Milestone |
 |----------|------|--------|-------------|-----------|
 | Rendering | Frame generation HUD glitches (999.1) | Backlog | 2026-12-05 | — |
-| Input | Pad-reading scenes (DEL-01/02) | Planned (Phase 4) | 2026-12-05 | — |
+| Driver | Frame swap Stage 2+ | Next (feat/um-frame-swap) | 2026-12-06 | — |
 
 ## Session Continuity
 
-Last session: 2026-12-05 19:05
-Stopped at: three commits on `fix/kbm-input` (bit-3 menus, capture re-lock, trace); tests running;
-planning artifacts written
-Resume file: .planning/evidence/2026-12-05-game-menu-confirm/README.md
+Last session: 2026-12-06 06:30
+Stopped at: `feat/nadine-60` built and running (screen cap + 9 PRs + input); pushed to fork
+Resume file: .planning/evidence/2026-12-05-perf-jasons-house/report.md

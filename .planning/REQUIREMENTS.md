@@ -88,6 +88,21 @@
   `pr448`, `fix/input-pad-model`, `fix/capture-relock-mutes-click`, `exp/pad-only-mouse`) are
   triaged: folded, superseded, or closed with the reason recorded
 
+### Performance (Nadine)
+
+- [x] **PERF-01**: At Jason's house, the measured levers are known and their cost quantified
+  (RT ~15%, draw distance ~11%, cap-with-headroom)
+- [x] **PERF-02**: The frame cap is the screen's own rate from the first frame, and a setting
+  only when it is slower; the title's limiter is patched with it
+- [x] **PERF-03**: The perf PR field is triaged; 9 PRs merged and building on one branch,
+  conflicts refused rather than guessed
+- [ ] **PERF-04**: 60 fps with the same visuals, from upstream's structural work, measured
+  with `docs/perf-log.md`'s protocol
+- [ ] **PERF-05**: Page moves no longer fence the shared root reservation (frame swap:
+  Stage 2 swap+settle, Stage 3 dependency, probe extended for frame reuse)
+- [ ] **PERF-06**: A hitch census (`p95`, `p99`, `1% low`, `frames >100ms`, landing waits)
+  that any PR can be compared with
+
 ## v2 Requirements
 
 Deferred, not in the current roadmap.
