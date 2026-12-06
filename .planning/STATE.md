@@ -42,6 +42,8 @@ Progress: [████░░░░░░] 40%
 | Design (kernel-cited, not implemented past Stage 1) | `docs/DESIGN-UM-PAGE-MOVES.md` |
 | Acceptance test for page moves | `tools/um-probe/` (`run.sh`, prints PASS) |
 | Benchmark protocol (upstream) | `docs/perf-log.md` |
+| Input action table, verified | `docs/RE-INPUT-ACTIONS.md`, `tools/xref.c` |
+| Priors (open PRs, git log) | `AGENTS.md` |
 
 ## Accumulated Context
 
@@ -61,6 +63,12 @@ Progress: [████░░░░░░] 40%
   (design doc, sections 5–6).
 
 ### Pending Todos
+
+Captured todos (GSD, `.planning/todos/pending/`):
+
+- [2026-12-06] [input] LB and RB act inverted, and LB does nothing in most menus — [todo file](.planning/todos/pending/2026-12-06-shoulder-buttons-inverted.md)
+
+Strategic, not yet todos:
 
 - N5 Stage 2: fixed-domain frames, swap + settle, `PKT3_DMA_DATA` copy IB, `PROT_NONE` at the
   CPU aliases; extend `tools/um-probe` with the frame-reuse case; then Stage 3 (dependency
