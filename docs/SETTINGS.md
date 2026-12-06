@@ -17,7 +17,7 @@ choices or the accepted range.
 | `VICTORY_FULLSCREEN` | unset | 0, 1 | `1`: borderless fullscreen |
 | `VICTORY_FULLSCREEN_RES` | unset | Same sizes as `VICTORY_OUTPUT` | Fullscreen size, if not the screen's |
 | `VICTORY_PILLARBOX` | unset | 0, 1 | With `VICTORY_FULLSCREEN=1`, black bars on non-16:9 screens. Uses a little more VRAM |
-| `VICTORY_FRAME_INTERVAL_MS` | unset | 0, 16.667, 20, 33.333, 50, 100 | Frame interval in ms: 16.667 is 60 fps, 33.333 is 30 fps, 0 is no wait. Unset follows the title |
+| `VICTORY_FRAME_INTERVAL_MS` | unset | display, 16.667, 20, 25, 33.333, 50, 100, title | Frame interval in ms: 16.667 is 60 fps, 33.333 is 30 fps. Unset, empty, `0` and `display` mean the screen's own rate, which caps the first frames too (login, videos, loading); a slower value takes over when it comes first. `title` leaves the title's rate |
 
 ### Upscaling and frame generation
 
