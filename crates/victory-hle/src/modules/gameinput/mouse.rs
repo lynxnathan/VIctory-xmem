@@ -159,6 +159,41 @@ static CAPTURE: LazyLock<Mutex<Capture>> = LazyLock::new(|| Mutex::new(Capture::
 static WANTED: AtomicBool = AtomicBool::new(true);
 static RAW: OnceLock<bool> = OnceLock::new();
 
+/// The invisible cursor a captured window shows.
+///
+/// `SetCursor(NULL)` means "no cursor" on Windows, but through Wine on X11 it
+/// becomes `XDefineCursor(win, None)`, which *inherits* the parent window's
+/// cursor rather than hiding anything — and under XWayland the compositor then
+/// draws that inherited cursor over the client area. That is why a captured
+/// window keeps a pointer, and why the wait cursor the title shows while it
+/// loads can stay on screen after the world appears. A real, fully transparent
+/// cursor image has no such ambiguity: the window owns it and nothing is drawn.
+fn blank() -> wm::HCURSOR {
+    static BLANK: OnceLock<usize> = OnceLock::new();
+    let handle = *BLANK.get_or_init(|| {
+        // SAFETY: a 1x1 monochrome cursor with zeroed AND and XOR planes is
+        // fully transparent. Made once and kept for the process.
+        (unsafe {
+            wm::CreateCursor(
+                std::ptr::null_mut(),
+                0,
+                0,
+                1,
+                1,
+                [0u8; 4].as_ptr().cast(),
+                [0u8; 4].as_ptr().cast(),
+            )
+        }) as usize
+    });
+    handle as wm::HCURSOR
+}
+
+/// Hides the pointer inside our client area: the captured window's cursor.
+pub(in crate::modules) fn hide_cursor() {
+    // SAFETY: a cursor this thread's window may show.
+    unsafe { wm::SetCursor(blank()) };
+}
+
 /// Whether the capture owns the pointer (the title hides the cursor then).
 pub(in crate::modules) fn captured() -> bool {
     lock(&CAPTURE).window != 0
@@ -274,10 +309,8 @@ fn acquire(hwnd: HWND) {
         blocked: mouse_buttons(),
         ..Capture::default()
     };
-    // SAFETY: an integer flag on our own window and a temporary invisible cursor.
-    unsafe {
-        wm::SetCursor(null_mut());
-    }
+    // An integer flag on our own window, then the invisible cursor.
+    hide_cursor();
 }
 
 fn release(hwnd: HWND) {
@@ -482,10 +515,7 @@ pub(in crate::modules) fn window_message(
         wm::WM_SETCURSOR
             if (lp as u16) == wm::HTCLIENT as u16 && lock(&CAPTURE).window == hwnd as usize =>
         {
-            // SAFETY: hides the cursor inside our focused client area.
-            unsafe {
-                wm::SetCursor(null_mut());
-            }
+            hide_cursor();
             return Some(1);
         }
         _ => (),
@@ -515,6 +545,17 @@ pub(super) fn read(keys: &[KeyState]) -> PadState {
     // SAFETY: only the focused title receives physical mouse inputs.
     if window.is_null() || unsafe { wm::GetForegroundWindow() } != window {
         return keyboard;
+    }
+    // The title sets its own cursor — the wait cursor while it loads, an
+    // arrow when it believes the pointer is free — and `WM_SETCURSOR` only
+    // fires when the pointer moves over the client area. A cursor the title
+    // sets directly would therefore stay on screen until the next move, which
+    // is what leaves a spinner on a captured window. Put ours back on every
+    // frame the capture is held: cheap, and the only place that sees every
+    // frame the title draws.
+    // SAFETY: the thread that owns the window, which is the one that polls.
+    if unsafe { wm::GetCursor() } != blank() {
+        hide_cursor();
     }
     let now = Instant::now();
     // Fallback cursor-warp delta path if WM_INPUT hasn't fired recently (e.g.

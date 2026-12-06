@@ -380,8 +380,8 @@ extern "system" fn window_proc(
         && (lparam as u32 & 0xFFFF) == wm::HTCLIENT
         && super::gameinput::mouse::captured()
     {
-        // SAFETY: hides the cursor only inside our client area on the UI thread.
-        unsafe { wm::SetCursor(std::ptr::null_mut()) };
+        // Hides the cursor only inside our client area, on the UI thread.
+        super::gameinput::mouse::hide_cursor();
         return 1;
     }
     // SAFETY: the procedure `hook` stored, called the way the system would.
