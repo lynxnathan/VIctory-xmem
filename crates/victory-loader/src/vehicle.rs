@@ -6,14 +6,22 @@
 //! `INPUT_VEH_ACCELERATE` action is active while the player is in a vehicle.
 //! Nothing else is read and no key is translated here; this only answers
 //! [`in_vehicle`], which the stand-in pad uses to shape W/S.
+//!
+//! Every offset below was verified against the title's own code — the count,
+//! the array, the `0x160` stride, the hash at `+0x128` and the active flag at
+//! `+0x158` — and the instructions that prove them are in
+//! `docs/RE-INPUT-ACTIONS.md`. A different executable build moves them;
+//! `tools/xref.c` re-finds each in about a second.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-/// The title's action array (count, pointer), as offsets in the image.
+/// The title's action table header, as offsets in the image: capacity, count,
+/// pointer to `count` entries of `0x160` bytes. The array moves as it grows.
 const ACTION_COUNT: usize = 0xab7_7bd4;
 const ACTION_ARRAY: usize = 0xab7_7bd8;
-/// The action whose activity means "in a vehicle" (`INPUT_VEH_ACCELERATE`).
+/// The action whose activity means "in a vehicle": the joaat of
+/// `INPUT_VEH_ACCELERATE`, the dword the title's `.rdata` name table holds for it.
 const VEH_ACCELERATE: u32 = 0x5b9f_d4e2;
 
 static IN_VEHICLE: AtomicBool = AtomicBool::new(false);
