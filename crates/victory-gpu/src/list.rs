@@ -271,12 +271,63 @@ fn detach_host(list: &mut List) -> Option<crate::host::HostList> {
     }
 }
 
+#[cfg(all(windows, test))]
+thread_local! {
+    static TEST_BATCH_RECYCLE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static TEST_RECYCLE_LOCKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+#[cfg(windows)]
+fn batch_recycle_enabled() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_BATCH_RECYCLE.get() { return on; }
+    static BATCH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *BATCH.get_or_init(|| std::env::var_os("VICTORY_BATCH_LIST_RECYCLE").is_some_and(|v| v == "1"))
+}
+#[cfg(windows)]
+fn recycle_lock() -> std::sync::MutexGuard<'static, (Vec<Idle>, u64)> {
+    #[cfg(test)]
+    TEST_RECYCLE_LOCKS.set(TEST_RECYCLE_LOCKS.get() + 1);
+    IDLE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// Only large overlapping retirements justify batching; uncontended work
+// retains the original path. Small/disabled retirements never touch this counter.
+#[cfg(windows)]
+static ACTIVE_LARGE_RECYCLES: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(windows)]
+struct RecycleActivity {
+    overlapping: bool,
+}
+#[cfg(windows)]
+impl RecycleActivity {
+    fn enter() -> Self {
+        let previous = ACTIVE_LARGE_RECYCLES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self { overlapping: previous != 0 }
+    }
+}
+#[cfg(windows)]
+impl Drop for RecycleActivity {
+    fn drop(&mut self) {
+        ACTIVE_LARGE_RECYCLES.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 /// The host sides of lists whose submission has run (submissions are
 /// waited for; `ran` names the ones it ran, by their place in `lists`):
 /// what they held is let go, as before, and the host lists are reset and
 /// kept for [`fresh_list`].
 #[cfg(windows)]
 pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
+    let activity = (lists.len() >= 16 && ran.len() >= 16 && batch_recycle_enabled())
+        .then(RecycleActivity::enter);
+    if activity.as_ref().is_some_and(|active| active.overlapping) {
+        recycle_batch(lists, ran);
+        return;
+    }
+    // Keep activity alive through the original path so overlapping callers
+    // can observe it even while the first retirement is resetting lists.
     for (
         i,
         Detached {
@@ -290,7 +341,7 @@ pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
         drop(_state);
         drop(_uploads);
         if !ran.contains(&i)
-            || IDLE.lock().unwrap_or_else(|e| e.into_inner()).0.len() >= IDLE_MOST.0
+            || recycle_lock().0.len() >= IDLE_MOST.0
         {
             continue;
         }
@@ -301,7 +352,7 @@ pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
         // Idle lists are kept with the command memory they hold
         // (`crate::host::keep_host_buffers`), but past the card's budget.
         let age_trim = !crate::host::keep_host_buffers() || crate::host::card_over_budget_lately();
-        let mut idle = IDLE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut idle = recycle_lock();
         if idle.0.len() < IDLE_MOST.0 && idle.1 + bytes <= IDLE_MOST.1 {
             let now = crate::host::now_ms();
             idle.0.push(Idle(host, bytes, now));
@@ -322,6 +373,79 @@ pub(crate) fn recycle(lists: Vec<Detached>, ran: &[usize]) {
             drop(gone);
         }
     }
+}
+
+// Keep shallow batches on the original path. For large retirements, build
+// membership once rather than searching the ran slice for every list.
+#[cfg(any(windows, test))]
+fn recycle_mask(len: usize, ran: &[usize]) -> Vec<bool> {
+    let mut mask = vec![false; len];
+    for &i in ran {
+        if let Some(bit) = mask.get_mut(i) { *bit = true; }
+    }
+    mask
+}
+
+#[cfg(any(windows, test))]
+fn recycle_room(count: usize, held: u64, bytes: u64, limit: (usize, u64)) -> bool {
+    count < limit.0 && held.checked_add(bytes).is_some_and(|n| n <= limit.1)
+}
+
+// Adapted in principle from CNF/Larp #185, but keep XMEM's existing
+// fence-completion, reset and idle-age rules. No asynchronous COM reaper.
+#[cfg(windows)]
+fn recycle_batch(lists: Vec<Detached>, ran: &[usize]) {
+    // Most retirements are small enough for a register-sized mask.
+    let small = if lists.len() <= 64 {
+        Some(ran.iter().filter(|&&i| i < lists.len()).fold(0u64, |mask, &i| mask | (1u64 << i)))
+    } else { None };
+    let large = small.is_none().then(|| recycle_mask(lists.len(), ran));
+    let initial = recycle_lock().0.len();
+    let room = IDLE_MOST.0.saturating_sub(initial);
+    let mut pending = Vec::with_capacity(ran.len().min(room));
+    for (i, Detached { host, _uploads, _state }) in lists.into_iter().enumerate() {
+        // Release exactly as in the original path, including unsubmitted
+        // lists. Never reset a list not confirmed as executed.
+        drop(_state);
+        drop(_uploads);
+        if !small.map_or_else(|| large.as_ref().unwrap()[i], |mask| mask & (1u64 << i) != 0) || pending.len() >= room {
+            continue;
+        }
+        // Host work and resource destruction stay outside the pool lock.
+        host.reset();
+        let bytes = host.scratch_kept();
+        pending.push((host, bytes));
+    }
+    if pending.is_empty() { return; }
+    let age_trim = !crate::host::keep_host_buffers() || crate::host::card_over_budget_lately();
+    let mut rejected = Vec::new();
+    let mut gone = Vec::new();
+    {
+        let mut idle = recycle_lock();
+        let now = crate::host::now_ms();
+        let mut inserted = false;
+        for (host, bytes) in pending {
+            // Recheck the live limits after concurrent pool activity.
+            if recycle_room(idle.0.len(), idle.1, bytes, IDLE_MOST) {
+                idle.0.push(Idle(host, bytes, now));
+                idle.1 += bytes;
+                inserted = true;
+            } else {
+                rejected.push(host);
+            }
+        }
+        if inserted && age_trim {
+            let n = idle.0.iter()
+                .take_while(|i| now.saturating_sub(i.2) > crate::host::ALLOCATOR_TRIM * 1000)
+                .count();
+            gone.extend(idle.0.drain(..n));
+            idle.1 -= gone.iter().map(|i: &Idle| i.1).sum::<u64>();
+            TRIMMED_LISTS.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    // Never run driver destruction while holding the pool mutex.
+    drop(rejected);
+    drop(gone);
 }
 
 /// A wait for a memory value recorded into list `this`, with waits cut
@@ -2596,6 +2720,372 @@ static NEWER_THIN_FUNCTIONS: Table<160> = Table(thin::table(true));
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recycle_batch_membership_and_limits() {
+        assert_eq!(recycle_mask(6, &[4, 1, 4, 99]), [false,true,false,false,true,false]);
+        assert!(recycle_room(3, 80, 20, (4,100)));
+        assert!(!recycle_room(4, 80, 0, (4,100)));
+        assert!(!recycle_room(3, 80, 21, (4,100)));
+        assert!(!recycle_room(0, u64::MAX, 1, (4,u64::MAX)));
+        #[cfg(windows)]
+        {
+            let first = RecycleActivity::enter();
+            assert!(!first.overlapping);
+            let second = RecycleActivity::enter();
+            assert!(second.overlapping);
+            drop(first);
+            assert!(RecycleActivity::enter().overlapping);
+            drop(second);
+            assert!(!RecycleActivity::enter().overlapping);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires D3D12 software or physical adapter; isolated process"]
+    fn recycle_batch_executes_and_reuses_only_completed_lists() {
+        use windows::core::Interface;
+        let host = crate::host::host().expect("selected D3D12 host");
+        let ran: Vec<usize> = (0..20).filter(|i| i % 5 != 2).collect();
+        let (initial, _) = idle_pool();
+        assert_eq!(initial, 0, "run in an isolated test process");
+        let mut lists = Vec::new();
+        let mut targets = Vec::new();
+        let mut identities = Vec::new();
+        for i in 0..20 {
+            let list = host.new_list().expect("host list");
+            let (src, offset, data) = list.scratch_at(4).expect("list-owned scratch");
+            let (dst, out) = host.shared_buffer(4).expect("copy destination");
+            unsafe {
+                data.cast::<u32>().write(100 + i as u32);
+                out.cast::<u32>().write(0);
+                list.list.CopyBufferRegion(&dst, 0, &src, offset, 4);
+            }
+            drop(src); // the list alone retains the source allocation
+            identities.push(list.list.as_raw() as usize);
+            list.close();
+            lists.push(Detached {host: list, _uploads: Vec::new(), _state: crate::draw::State::default()});
+            targets.push((dst, out));
+        }
+        let runs: Vec<_> = ran.iter().map(|&i| lists[i].host()).collect();
+        host.execute(&runs); // synchronous fence completion
+        drop(runs);
+        unsafe { host.device.GetDeviceRemovedReason().expect("device alive"); }
+        TEST_RECYCLE_LOCKS.set(0);
+        // Hold an explicit active-retirement marker to test the admitted
+        // production branch deterministically, even on a single-core runner.
+        let other = batch_recycle_enabled().then(RecycleActivity::enter);
+        recycle(lists, &ran);
+        drop(other);
+        assert_eq!(TEST_RECYCLE_LOCKS.get(), if batch_recycle_enabled() {2} else {32});
+        assert_eq!(idle_pool().0, ran.len() as u64);
+        for (i, (_, p)) in targets.iter().enumerate() {
+            let expected = if ran.contains(&i) {100+i as u32} else {0};
+            assert_eq!(unsafe {p.cast::<u32>().read_volatile()},expected);
+        }
+        // Every recycled identity must correspond to an executed list.
+        let mut reused = Vec::new();
+        for _ in &ran {
+            let list = fresh_list().expect("recycled list");
+            let id = list.list.as_raw() as usize;
+            assert!(ran.iter().any(|&i| identities[i] == id));
+            assert!(!reused.contains(&id));
+            reused.push(id);
+            let (src, offset, data) = list.scratch_at(4).expect("scratch after reset");
+            let (dst, out) = host.shared_buffer(4).expect("second destination");
+            unsafe {
+                data.cast::<u32>().write(0x1234);
+                out.cast::<u32>().write(0);
+                list.list.CopyBufferRegion(&dst, 0, &src, offset, 4);
+            }
+            drop(src);
+            list.close();
+            host.execute(&[&list]);
+            assert_eq!(unsafe {out.cast::<u32>().read_volatile()},0x1234);
+        }
+        assert_eq!(idle_pool().0,0);
+        println!("RECYCLE_EXACT completed={} reused={}",ran.len(),reused.len());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "isolated real D3D12 command-list timing"]
+    fn recycle_batch_paired_production_cost() {
+        let host = crate::host::host().expect("selected D3D12 host");
+        let run = |n: usize, enabled: bool| {
+            assert_eq!(idle_pool().0,0);
+            TEST_BATCH_RECYCLE.set(Some(enabled));
+            let started=std::time::Instant::now();
+            let mut lists=Vec::new();
+            let mut targets=Vec::new();
+            for i in 0..n {
+                let list=host.new_list().expect("list");
+                let (src,offset,data)=list.scratch_at(4).expect("scratch");
+                let (dst,out)=host.shared_buffer(4).expect("destination");
+                unsafe {
+                    data.cast::<u32>().write(i as u32+1);
+                    out.cast::<u32>().write(0);
+                    list.list.CopyBufferRegion(&dst,0,&src,offset,4);
+                }
+                drop(src);
+                list.close();
+                targets.push((dst,out));
+                lists.push(Detached {host:list,_uploads:Vec::new(),_state:crate::draw::State::default()});
+            }
+            let record=started.elapsed().as_nanos();
+            let ran:Vec<_>=(0..n).collect();
+            let runs:Vec<_>=lists.iter().map(Detached::host).collect();
+            let started=std::time::Instant::now();
+            host.execute(&runs);
+            let submit=started.elapsed().as_nanos();
+            drop(runs);
+            TEST_RECYCLE_LOCKS.set(0);
+            let started=std::time::Instant::now();
+            recycle(lists,&ran);
+            let recycle_ns=started.elapsed().as_nanos();
+            let locks=TEST_RECYCLE_LOCKS.get();
+            assert_eq!(locks, 2*n, "uncontended retirement must retain original path");
+            assert_eq!(idle_pool().0,n as u64);
+            for (i,(_,p)) in targets.iter().enumerate() {
+                assert_eq!(unsafe {p.cast::<u32>().read_volatile()},i as u32+1);
+            }
+            let started=std::time::Instant::now();
+            let reused:Vec<_>=(0..n).map(|_|fresh_list().expect("reused")).collect();
+            let reuse=started.elapsed().as_nanos();
+            assert_eq!(idle_pool().0,0);
+            drop(reused);
+            (record,submit,recycle_ns,reuse,locks)
+        };
+        for n in [1,4,16,32] {
+            for enabled in [false,true] {let _=run(n,enabled);}
+            for block in 0..8 {
+                for enabled in if block%2==0 {[false,true,true,false]} else {[true,false,false,true]} {
+                    let (record,submit,recycle,reuse,locks)=run(n,enabled);
+                    println!("RECYCLE_PAIRED n={n} block={block} enabled={enabled} record_ns={record} submit_ns={submit} recycle_ns={recycle} reuse_ns={reuse} locks={locks}");
+                }
+            }
+        }
+        TEST_BATCH_RECYCLE.set(None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "isolated concurrent real command-list retirement"]
+    fn recycle_concurrent_paired_tail_cost() {
+        use std::{sync::Barrier, time::Instant};
+        use windows::core::Interface;
+        let host = crate::host::host().expect("selected D3D12 host");
+        let run = |sizes: &[usize], enabled: bool| {
+            assert_eq!(idle_pool().0,0);
+            let start = Barrier::new(sizes.len());
+            // Serialize fence submission only; the measured recycling runs
+            // concurrently on already completed lists.
+            let submit = std::sync::Mutex::new(());
+            let mut rows = std::thread::scope(|scope| {
+                let jobs: Vec<_> = sizes.iter().enumerate().map(|(worker,&n)| {
+                    let start=&start; let submit=&submit;
+                    scope.spawn(move || {
+                        let host=crate::host::host().expect("host");
+                        TEST_BATCH_RECYCLE.set(Some(enabled));
+                        let mut lists=Vec::new();
+                        let mut targets=Vec::new();
+                        let mut ids=Vec::new();
+                        for i in 0..n {
+                            let list=host.new_list().expect("list");
+                            let (src,offset,data)=list.scratch_at(4).expect("scratch");
+                            let (dst,out)=host.shared_buffer(4).expect("destination");
+                            let expected=(worker*64+i+1) as u32;
+                            unsafe {
+                                data.cast::<u32>().write(expected);
+                                out.cast::<u32>().write(0);
+                                list.list.CopyBufferRegion(&dst,0,&src,offset,4);
+                            }
+                            drop(src);
+                            ids.push(list.list.as_raw() as usize);
+                            list.close();
+                            targets.push((dst,out,expected));
+                            lists.push(Detached{host:list,_uploads:Vec::new(),_state:crate::draw::State::default()});
+                        }
+                        let ran:Vec<_>=(0..n).collect();
+                        {
+                            let _submit=submit.lock().unwrap();
+                            let runs:Vec<_>=lists.iter().map(Detached::host).collect();
+                            host.execute(&runs);
+                        }
+                        start.wait();
+                        TEST_RECYCLE_LOCKS.set(0);
+                        let begin=Instant::now();
+                        recycle(lists,&ran);
+                        let ns=begin.elapsed().as_nanos();
+                        let locks=TEST_RECYCLE_LOCKS.get();
+                        assert!(locks == 2*n || (enabled && n>=16 && locks==2));
+                        let batched = enabled && n>=16 && locks==2;
+                        for (_,out,expected) in targets {
+                            assert_eq!(unsafe {out.cast::<u32>().read_volatile()},expected);
+                        }
+                        (ns,ids,batched)
+                    })
+                }).collect();
+                jobs.into_iter().map(|j|j.join().unwrap()).collect::<Vec<_>>()
+            });
+            assert_eq!(idle_pool().0, sizes.iter().sum::<usize>() as u64);
+            let mut expected:Vec<_>=rows.iter_mut().flat_map(|(_,ids,_)|std::mem::take(ids)).collect();
+            expected.sort_unstable();
+            let reused:Vec<_>=(0..expected.len()).map(|_|fresh_list().expect("reused")).collect();
+            let mut actual:Vec<_>=reused.iter().map(|l|l.list.as_raw() as usize).collect();
+            actual.sort_unstable();
+            assert_eq!(actual,expected);
+            assert_eq!(idle_pool().0,0);
+            unsafe {host.device.GetDeviceRemovedReason().expect("device alive");}
+            let batched = rows.iter().filter(|(_,_,batched)| *batched).count();
+            (rows.into_iter().map(|(ns,_,_)|ns).collect::<Vec<_>>(), batched)
+        };
+        for (shape,sizes) in [("small",vec![4,4,4,4]),("mixed",vec![1,4,16,32]),("wide",vec![16,16,16,16])] {
+            run(&sizes,false); run(&sizes,true);
+            let mut active = 0;
+            for block in 0..8 {
+                let order=if block%2==0 {[false,true,true,false]} else {[true,false,false,true]};
+                for enabled in order {
+                    let (ns, batched)=run(&sizes,enabled);
+                    if !enabled || shape=="small" { assert_eq!(batched,0); }
+                    active += batched;
+                    println!("RECYCLE_CONCURRENT shape={shape} block={block} enabled={enabled} ns={ns:?} oracle=exact");
+                    println!("RECYCLE_CONCURRENT_ACTIVATION shape={shape} block={block} enabled={enabled} batched={batched}");
+                }
+            }
+            if shape=="wide" { assert!(active>0, "wide comparison never activated"); }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "persistent workers with synchronized real command-list retirement"]
+    fn recycle_persistent_paired_cost() {
+        use std::{sync::{Barrier, Mutex, mpsc}, time::Instant};
+        use windows::core::Interface;
+        let host = crate::host::host().expect("selected D3D12 host");
+        const REPS: usize = 4;
+        for (shape, sizes) in [("small", [4,4,4,4]), ("mixed", [1,4,16,32]), ("wide", [16,16,16,16])] {
+            let start = Barrier::new(sizes.len()+1);
+            let submit = Mutex::new(());
+            let (ready_tx, ready_rx) = mpsc::channel();
+            let (result_tx, result_rx) = mpsc::channel();
+            let count = sizes.iter().sum::<usize>();
+            let mut active = 0;
+            std::thread::scope(|scope| {
+                let mut commands = Vec::new();
+                for (worker, n) in sizes.into_iter().enumerate() {
+                    let (tx, rx) = mpsc::channel::<bool>();
+                    commands.push(tx);
+                    let ready_tx = ready_tx.clone();
+                    let result_tx = result_tx.clone();
+                    let start = &start;
+                    let submit = &submit;
+                    scope.spawn(move || {
+                        let host = crate::host::host().expect("host");
+                        while let Ok(enabled) = rx.recv() {
+                            TEST_BATCH_RECYCLE.set(Some(enabled));
+                            let mut lists = Vec::new();
+                            let mut targets = Vec::new();
+                            let mut ids = Vec::new();
+                            for i in 0..n {
+                                let list = host.new_list().expect("list");
+                                let (src, offset, data) = list.scratch_at(4).expect("scratch");
+                                let (dst, out) = host.shared_buffer(4).expect("destination");
+                                let expected = (worker*64+i+1) as u32;
+                                unsafe {
+                                    data.cast::<u32>().write(expected);
+                                    out.cast::<u32>().write(0);
+                                    list.list.CopyBufferRegion(&dst,0,&src,offset,4);
+                                }
+                                drop(src);
+                                ids.push(list.list.as_raw() as usize);
+                                list.close();
+                                targets.push((dst,out,expected));
+                                lists.push(Detached{host:list,_uploads:Vec::new(),_state:crate::draw::State::default()});
+                            }
+                            let ran: Vec<_> = (0..n).collect();
+                            {
+                                let _guard = submit.lock().unwrap();
+                                let runs: Vec<_> = lists.iter().map(Detached::host).collect();
+                                host.execute(&runs);
+                            }
+                            ready_tx.send(()).unwrap();
+                            start.wait();
+                            TEST_RECYCLE_LOCKS.set(0);
+                            let begin = Instant::now();
+                            recycle(lists, &ran);
+                            let end = Instant::now();
+                            let locks = TEST_RECYCLE_LOCKS.get();
+                            assert!(locks == 2*n || (enabled && n>=16 && locks==2));
+                            let batched = enabled && n>=16 && locks==2;
+                            for (_,out,expected) in targets {
+                                assert_eq!(unsafe {out.cast::<u32>().read_volatile()},expected);
+                            }
+                            result_tx.send((begin,end,ids,batched)).unwrap();
+                        }
+                        TEST_BATCH_RECYCLE.set(None);
+                    });
+                }
+                drop(ready_tx);
+                drop(result_tx);
+                let mut round = |enabled: bool| {
+                    assert_eq!(idle_pool().0,0);
+                    for tx in &commands { tx.send(enabled).unwrap(); }
+                    for _ in &commands { ready_rx.recv().unwrap(); }
+                    let released = Instant::now();
+                    start.wait();
+                    let mut rows: Vec<_> = (0..commands.len()).map(|_| result_rx.recv().unwrap()).collect();
+                    let first = rows.iter().map(|r|r.0).min().unwrap();
+                    let last_start = rows.iter().map(|r|r.0).max().unwrap();
+                    let last_end = rows.iter().map(|r|r.1).max().unwrap();
+                    let elapsed = last_end.duration_since(first).as_nanos();
+                    let schedule = last_start.duration_since(first).as_nanos();
+                    let released_to_end = last_end.duration_since(released).as_nanos();
+                    let mut durations: Vec<_> = rows.iter().map(|r|r.1.duration_since(r.0).as_nanos()).collect();
+                    durations.sort_unstable();
+                    let batched = rows.iter().filter(|r|r.3).count();
+                    assert_eq!(idle_pool().0,count as u64);
+                    let mut expected: Vec<_> = rows.iter_mut().flat_map(|r|std::mem::take(&mut r.2)).collect();
+                    expected.sort_unstable();
+                    let reused: Vec<_> = (0..count).map(|_|fresh_list().expect("reused")).collect();
+                    let mut actual: Vec<_> = reused.iter().map(|l|l.list.as_raw() as usize).collect();
+                    actual.sort_unstable();
+                    assert_eq!(actual,expected);
+                    assert_eq!(idle_pool().0,0);
+                    unsafe {host.device.GetDeviceRemovedReason().expect("device alive");}
+                    if !enabled || shape=="small" {assert_eq!(batched,0);}
+                    active += batched;
+                    (elapsed,schedule,released_to_end,durations,batched)
+                };
+                round(false);
+                round(true);
+                for block in 0..8 {
+                    let order = if block%2==0 {[false,true,true,false]} else {[true,false,false,true]};
+                    for (arm, enabled) in order.into_iter().enumerate() {
+                        let (mut retirement_ns,mut scheduling_ns,mut release_ns,mut admissions)=(0u128,0u128,0u128,0usize);
+                        let mut workers = Vec::new();
+                        for _ in 0..REPS {
+                            let (retirement,scheduling,release,ns,batched)=round(enabled);
+                            retirement_ns+=retirement;
+                            scheduling_ns+=scheduling;
+                            release_ns+=release;
+                            workers.extend(ns);
+                            admissions+=batched;
+                        }
+                        workers.sort_unstable();
+                        let p95 = workers[(workers.len()*95).div_ceil(100)-1];
+                        println!("RECYCLE_PERSISTENT shape={shape} block={block} arm={arm} enabled={enabled} lists={} retirement_ns={retirement_ns} start_spread_ns={scheduling_ns} release_ns={release_ns} worker_p95_ns={p95} admissions={admissions} oracle=exact",count*REPS);
+                    }
+                }
+                drop(round);
+                drop(commands);
+            });
+            if shape=="wide" {assert!(active>0,"wide comparison never activated");}
+        }
+    }
+
     use crate::object::slot;
 
     #[test]

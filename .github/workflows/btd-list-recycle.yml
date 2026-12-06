@@ -1,0 +1,55 @@
+name: BTD batch host list recycle
+on:
+  push:
+    branches: ['perf/batch-list-recycle-20261206']
+permissions:
+  contents: read
+jobs:
+  gpu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+        enabled: ['0','1']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      VICTORY_BATCH_LIST_RECYCLE: ${{ matrix.enabled }}
+      VICTORY_D3D12_WARP: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked -p victory-gpu --lib recycle_batch_membership_and_limits
+      - shell: bash
+        run: |
+          set -o pipefail
+          cargo test --locked -p victory-gpu --features diagnostics --lib recycle_batch_executes_and_reuses_only_completed_lists -- --ignored --nocapture --test-threads=1 | tee recycle.log
+          grep -q 'RECYCLE_EXACT completed=16 reused=16' recycle.log
+      - if: matrix.enabled == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --release -p victory-gpu --features diagnostics --lib recycle_batch_paired_production_cost -- --ignored --nocapture --test-threads=1 2>&1 | tee paired.txt
+          test "$(grep -c 'RECYCLE_PAIRED n=' paired.txt)" -eq 128
+      - if: matrix.enabled == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --release -p victory-gpu --features diagnostics --lib recycle_concurrent_paired_tail_cost -- --ignored --nocapture --test-threads=1 2>&1 | tee contention.txt
+          test "$(grep -c 'RECYCLE_CONCURRENT shape=.*oracle=exact' contention.txt)" -eq 96
+      - if: matrix.enabled == '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --release -p victory-gpu --features diagnostics --lib recycle_persistent_paired_cost -- --ignored --nocapture --test-threads=1 2>&1 | tee persistent.txt
+          test "$(grep -c 'RECYCLE_PERSISTENT shape=.*oracle=exact' persistent.txt)" -eq 96
+      - if: matrix.enabled == '1' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recycle-paired-raw
+          path: |
+            paired.txt
+            contention.txt
+            persistent.txt
+      - if: always() && runner.os == 'Windows'
+        run: cargo check --locked -p victory-gpu --all-targets --features diagnostics
