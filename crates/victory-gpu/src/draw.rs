@@ -540,6 +540,11 @@ pub(crate) struct State {
     /// Typed descriptor/VA root bindings currently held by the host list
     /// (graphics, compute); active only when `VICTORY_ROOT_BIND_CACHE=1`.
     root_binds: RootBindCache,
+    /// The root constants the host list holds, per kind of pipeline
+    /// (graphics, compute): root parameter and its dwords. Valid until the
+    /// root signature of that kind is set again, which leaves every root
+    /// argument of that kind undefined: cleared where that is done.
+    user_sent: [Vec<(u32, Vec<u32>)>; 2],
     host_heaps: [usize; 2],
     host_heaps_set: bool,
     /// The dynamic slots the list holds: title heap, first, count; given
@@ -2198,6 +2203,7 @@ impl State {
             }
             self.host_roots[usize::from(compute)] = root;
             self.root_binds.invalidate(compute);
+            self.user_sent[usize::from(compute)].clear();
         }
         // By host object: a title pipeline released and another made at its
         // address is another host pipeline (the list keeps the old one).
@@ -2252,6 +2258,7 @@ impl State {
                     l.SetPipelineState(&p.pso);
                 }
                 self.root_binds.invalidate(true);
+                self.user_sent[1].clear();
             }
             // What the shader stores through root views and raw addresses is
             // copied back into title memory afterwards.
@@ -2366,12 +2373,38 @@ impl State {
                     self.user.clear();
                     self.user.extend_from_slice(values);
                 }
-                // SAFETY: an open list; `values` covers the parameter.
-                unsafe {
-                    if compute {
-                        l.SetComputeRoot32BitConstants(param, dwords, values.as_ptr().cast(), 0);
-                    } else {
-                        l.SetGraphicsRoot32BitConstants(param, dwords, values.as_ptr().cast(), 0);
+                // The list already holds these dwords for this parameter
+                // under this root signature: setting them again only marks
+                // them for the driver to push again at the next draw.
+                let sent = &mut self.user_sent[usize::from(compute)];
+                if !sent
+                    .iter()
+                    .any(|(p, v)| *p == param && v.as_slice() == &*values)
+                {
+                    // SAFETY: an open list; `values` covers the parameter.
+                    unsafe {
+                        if compute {
+                            l.SetComputeRoot32BitConstants(
+                                param,
+                                dwords,
+                                values.as_ptr().cast(),
+                                0,
+                            );
+                        } else {
+                            l.SetGraphicsRoot32BitConstants(
+                                param,
+                                dwords,
+                                values.as_ptr().cast(),
+                                0,
+                            );
+                        }
+                    }
+                    match sent.iter_mut().find(|(p, _)| *p == param) {
+                        Some((_, v)) => {
+                            v.clear();
+                            v.extend_from_slice(values);
+                        }
+                        None => sent.push((param, values.to_vec())),
                     }
                 }
                 self.root_binds.invalidate_param(compute, param);
