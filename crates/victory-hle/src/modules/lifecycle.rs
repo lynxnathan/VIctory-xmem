@@ -378,7 +378,7 @@ extern "system" fn window_proc(
     }
     if message == wm::WM_SETCURSOR
         && (lparam as u32 & 0xFFFF) == wm::HTCLIENT
-        && super::gameinput::cursor_locked()
+        && super::gameinput::mouse::captured()
     {
         // SAFETY: hides the cursor only inside our client area on the UI thread.
         unsafe { wm::SetCursor(std::ptr::null_mut()) };

@@ -126,7 +126,7 @@ existing `local/menu.conf` is migrated once, with a backup at
 | `VICTORY_PRESET` | unset | `potato`, `low`, `medium`, `high`, `ultra` |
 | `VICTORY_OUTPUT` | `2560x1440` | Output size; with FSR 4, 3840x2160 unless set; Series S: 1920x1080 unless set, and no larger ([#66](https://github.com/lobomfz/VIctory-xmem/issues/66)) |
 | `VICTORY_FULLSCREEN` | unset | `1`: borderless fullscreen |
-| `VICTORY_FRAME_INTERVAL_MS` | unset | 16.667 is 60 fps, 33.333 is 30 fps, 0 is no wait |
+| `VICTORY_FRAME_INTERVAL_MS` | unset | 16.667 is 60 fps, 33.333 is 30 fps; unset, `0` and `display` cap at the screen's rate from the first frame, a slower value takes over when it comes first |
 | `VICTORY_FSR_4K` | unset | FSR 4 (or FSR 3.1 fallback on RDNA 2/3) to the output size; requires `CONSOLE=series-x` and `./setup.sh fsr4` |
 | `VICTORY_FIDELITYFX_FRAMEGEN` | unset | AMD frame generation over FSR 4 (or FSR 3.1 fallback on RDNA 2/3); `4`: experimental ML frame generation (FSR FG 4.x from the driver, direct path only; RDNA 4, run `./setup.sh win11` once for a Windows 11 prefix, and an amdxc64.dll shim with MLFG support from GE-Proton 11, Proton-EM 10.0-33+ or proton-cachyos (`./setup.sh fsr4` picks it); without it, falls back to the built-in 3.x generator on the direct path, never the proxy) |
 | `VICTORY_BVH_BUILDER` | `1` | `0`: no ray tracing |
@@ -134,7 +134,6 @@ existing `local/menu.conf` is migrated once, with a backup at
 | `VICTORY_CARD_PULL` | unset | `0`: CPU reads GPU memory; `1`: GPU copies; unset auto |
 | `VICTORY_PANEL` | `full` | `full`, `compact`, `fps`, `off`; `F3` hides, `Shift+F3` steps |
 | `VICTORY_LOG` | `info` | `info`, `warn`, `error`, `off` |
-| `VICTORY_KBM_PC` | unset | `1`: PC-style keyboard and mouse |
 | `VICTORY_DUALSENSE` | unset | `1`: DualSense light bar, triggers and haptics |
 | `VICTORY_DUALSHOCK` | unset | `1`: DualShock 4 light bar only |
 | `VICTORY_WARM` | unset | `0`: no pipeline preparation |
@@ -176,20 +175,21 @@ per-frame 1% low.
 
 ## Controls
 
-A controller works, as does the keyboard while the window has focus.
+A controller works, as does the keyboard and mouse while the window has focus:
+they drive one stand-in pad, and the title's own bindings apply.
 
 | Keys | Controller |
 |---|---|
 | W/A/S/D, I/J/K/L | Left stick, right stick |
-| Arrows | D-pad |
-| Enter, Backspace, X, Y | A, B, X, Y |
-| Q/E, Z/C | Shoulders, triggers |
-| F/H | Stick clicks |
-| Esc, Tab | Menu, View |
+| Arrows, E, M, Z, G | D-pad |
+| Enter/Shift, Backspace/R, Space/X, F | A, B, X, Y |
+| Tab, Q | LB, RB |
+| Ctrl, C/H | L3, R3 |
+| Esc/P, V | Menu, View |
+| Mouse motion, left/right/middle button | Right stick, RT/LT/R3 |
 
-`VICTORY_KBM_PC=1` adds a PC-style keyboard and mouse layout. The full layout,
-mouse-lock keys, DualSense/DualShock details and controller settings are in
-[docs/CONTROLS.md](docs/CONTROLS.md).
+The full layout, mouse-lock keys, DualSense/DualShock details and controller
+settings are in [docs/CONTROLS.md](docs/CONTROLS.md).
 
 ## Benchmark
 

@@ -32,7 +32,6 @@ pub mod detail;
 pub mod dualsense;
 pub mod frame_rate;
 pub mod haptics;
-pub mod keyboard_events;
 pub mod memory_budget;
 pub mod pad_effects;
 pub mod prepare;

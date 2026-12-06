@@ -69,6 +69,77 @@ pub(crate) fn parse_interval_ms(spec: &str) -> Option<f64> {
         .filter(|ms| ms.is_finite() && (0.0..=1000.0).contains(ms))
 }
 
+/// The refresh rate assumed when Windows cannot name the current display's.
+pub const FALLBACK_HZ: u32 = 60;
+
+/// The current display's refresh rate, from the desktop mode Windows reports
+/// (0 and 1 there mean "hardware default", not a rate).
+#[cfg(windows)]
+pub fn display_refresh_hz() -> u32 {
+    use windows_sys::Win32::Graphics::Gdi::{
+        DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW,
+    };
+    // SAFETY: a zeroed DEVMODEW of the size we set is what the call expects.
+    let mut mode: DEVMODEW = unsafe { std::mem::zeroed() };
+    mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+    // SAFETY: the null device asks about the current display; `mode` is ours.
+    let ok = unsafe { EnumDisplaySettingsW(std::ptr::null(), ENUM_CURRENT_SETTINGS, &mut mode) };
+    let hz = mode.dmDisplayFrequency;
+    if ok != 0 && (24..=1000).contains(&hz) {
+        hz
+    } else {
+        FALLBACK_HZ
+    }
+}
+
+/// The display's rate away from Windows (where there is no title either).
+#[cfg(not(windows))]
+pub fn display_refresh_hz() -> u32 {
+    FALLBACK_HZ
+}
+
+/// The interval for a rate, in milliseconds.
+pub fn interval_ms_for(hz: u32) -> f64 {
+    1000.0 / f64::from(if hz == 0 { FALLBACK_HZ } else { hz })
+}
+
+/// The cap to run at: the screen's own rate, and a setting only when it is
+/// slower. `None` keeps the title's own rate (`VICTORY_FRAME_INTERVAL_MS=title`).
+///
+/// The screen's rate is the cap from the first frame - the login, the videos,
+/// the loading screens - so nothing runs free and burns the card; a setting (or
+/// a preset's) takes over only when it comes first, i.e. when it is slower than
+/// the screen. Unset, `display`, an empty value and `0` all mean the screen.
+pub fn frame_cap_ms(display_ms: f64, asked: Option<&str>) -> Option<f64> {
+    match asked.map(str::trim) {
+        Some(spec) if spec.eq_ignore_ascii_case("title") => None,
+        Some(spec) if spec.is_empty() || spec.eq_ignore_ascii_case("display") => Some(display_ms),
+        Some(spec) => Some(parse_interval_ms(spec).map_or(display_ms, |ms| ms.max(display_ms))),
+        None => Some(display_ms),
+    }
+}
+
+/// Resolves the cap once, before the title runs, and puts it where our frame
+/// clock and the title's patched rate both read it (`VICTORY_FRAME_INTERVAL_MS`).
+pub fn resolve_frame_cap() -> Option<f64> {
+    let hz = display_refresh_hz();
+    let display_ms = interval_ms_for(hz);
+    let asked = std::env::var("VICTORY_FRAME_INTERVAL_MS").ok();
+    let cap = frame_cap_ms(display_ms, asked.as_deref())?;
+    // SAFETY: called from `run` before any thread of ours starts.
+    unsafe {
+        std::env::set_var("VICTORY_FRAME_INTERVAL_MS", format!("{cap:.6}"));
+    }
+    tracing::info!(
+        hz,
+        display_ms,
+        asked = asked.as_deref().unwrap_or("<unset>"),
+        cap_ms = cap,
+        "frame cap: the display's rate, and a setting only when it is slower"
+    );
+    Some(cap)
+}
+
 /// The frame rate the title is given for an interval: `1000 / ms` rounded
 /// (16.667 → 60, 8.333 → 120, 33.333 → 30), 0 for no wait (the title's own
 /// "no limit"). `VICTORY_TITLE_FPS=<rate>` gives it outright, `off` leaves the
@@ -270,6 +341,30 @@ mod tests {
         assert_eq!(title_rate(16.667, Some("off")), None);
         assert_eq!(title_rate(0.0, Some("90")), Some(90));
         assert_eq!(title_rate(0.0, Some("lots")), None);
+    }
+
+    /// The screen's rate is the cap; a setting only when it is slower. The
+    /// intro (login, videos, loading) never runs free, and the title is given
+    /// the rate back so its own 30 Hz limiter is patched away.
+    #[test]
+    fn the_cap_is_the_screen_or_a_slower_setting() {
+        assert!((interval_ms_for(144) - 6.944_444).abs() < 1e-6);
+        assert!((interval_ms_for(60) - 16.666_666).abs() < 1e-6);
+        assert_eq!(interval_ms_for(0), interval_ms_for(FALLBACK_HZ));
+
+        let screen = interval_ms_for(144);
+        assert_eq!(frame_cap_ms(screen, None), Some(screen));
+        assert_eq!(frame_cap_ms(screen, Some("")), Some(screen));
+        assert_eq!(frame_cap_ms(screen, Some("display")), Some(screen));
+        assert_eq!(frame_cap_ms(screen, Some("0")), Some(screen));
+        assert_eq!(frame_cap_ms(screen, Some("title")), None);
+        assert_eq!(frame_cap_ms(screen, Some("25")), Some(25.0));
+        assert_eq!(frame_cap_ms(screen, Some("33.333")), Some(33.333));
+        assert_eq!(frame_cap_ms(screen, Some("5")), Some(screen));
+        assert_eq!(frame_cap_ms(screen, Some("lots")), Some(screen));
+
+        assert_eq!(title_rate(frame_cap_ms(screen, Some("25")).unwrap(), None), Some(40));
+        assert_eq!(title_rate(frame_cap_ms(screen, Some("5")).unwrap(), None), Some(144));
     }
 
     /// The title's own arithmetic: its 30 is the 33,333 us the log shows,

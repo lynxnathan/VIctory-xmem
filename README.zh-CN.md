@@ -114,7 +114,6 @@ Proton；`PROTON=` 可覆盖检测结果。
 | `VICTORY_CARD_PULL` | 未设置 | `0`：CPU 读取 GPU 内存；`1`：GPU 复制；未设置则自动 |
 | `VICTORY_PANEL` | `full` | `full`、`compact`、`fps`、`off`；`F3` 隐藏，`Shift+F3` 切换 |
 | `VICTORY_LOG` | `info` | `info`、`warn`、`error`、`off` |
-| `VICTORY_KBM_PC` | 未设置 | `1`：PC 风格键盘与鼠标 |
 | `VICTORY_DUALSENSE` | 未设置 | `1`：DualSense 灯条、扳机与触觉反馈 |
 | `VICTORY_DUALSHOCK` | 未设置 | `1`：仅 DualShock 4 灯条 |
 | `VICTORY_WARM` | 未设置 | `0`：不准备管线 |
@@ -155,19 +154,21 @@ Proton；`PROTON=` 可覆盖检测结果。
 
 ## 操作
 
-手柄可用，窗口获得焦点时键盘也可用。
+手柄可用，窗口获得焦点时键盘与鼠标也可用：它们驱动同一个替代手柄，
+由游戏自身的绑定决定含义。
 
 | 按键 | 手柄 |
 |---|---|
 | W/A/S/D、I/J/K/L | 左摇杆、右摇杆 |
-| 方向键 | 十字键 |
-| Enter、Backspace、X、Y | A、B、X、Y |
-| Q/E、Z/C | 肩键、扳机 |
-| F/H | 摇杆按下 |
-| Esc、Tab | 菜单、View |
+| 方向键、E、M、Z、G | 十字键 |
+| Enter/Shift、Backspace/R、Space/X、F | A、B、X、Y |
+| Tab、Q | LB、RB |
+| Ctrl、C/H | L3、R3 |
+| Esc/P、V | 菜单、View |
+| 鼠标移动、左/右/中键 | 右摇杆、RT/LT/R3 |
 
-`VICTORY_KBM_PC=1` 会增加 PC 风格的键盘鼠标布局。完整布局、鼠标锁定按键、
-DualSense/DualShock 细节以及手柄设置见 [docs/CONTROLS.md](docs/CONTROLS.md)。
+完整布局、鼠标锁定按键、DualSense/DualShock 细节以及手柄设置见
+[docs/CONTROLS.md](docs/CONTROLS.md)。
 
 ## 基准测试
 

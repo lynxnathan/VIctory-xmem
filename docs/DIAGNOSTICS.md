@@ -16,6 +16,15 @@ PROFILE=diag ./build.sh
 | `VICTORY_SHADER_OPT=63` or `191` | `63`: default shader optimization passes. `191`: adds the experimental pass |
 | `VICTORY_NATIVE_GRAPHICS=1` | Native pipeline variants |
 | `VICTORY_FIDELITYFX_FRAMEGEN_DEBUG=7` | Frame-generation overlay bits, summed: 1 tear lines, 2 reset indicators, 4 debug view, 16 pacing lines (proxy only) |
+| `VICTORY_LOG=gameinput=debug,info` | The stand-in pad on every change: buttons, triggers, sticks, the keys behind them (diagnostics build) |
+
+### Input
+
+Keyboard and mouse drive one stand-in pad, and the title reads it as it reads a
+physical pad: there is no keyboard action layer to trace. With a diagnostics
+build, `VICTORY_LOG=gameinput=debug,info` prints the pad on every change, with
+the keys held, so a press that a scene did not take can be told apart from a
+press the pad never carried.
 
 ### Performance analysis
 
