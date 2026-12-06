@@ -1,0 +1,19 @@
+name: BTD Phase 13 mapping view runs
+on:
+  push:
+    branches: ['perf/phase13-mapping-views-20261206']
+jobs:
+  exact:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test -p victory-gpu page_run_keeps_individual_unmap_and_alias_identity
+      - run: cargo test --locked -p victory-gpu --lib page_run_concurrent_alias_partial_unmap -- --test-threads=1
+      - run: cargo check --locked -p victory-hle --tests
+      - name: Paired metadata registration cost
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test --locked --release -p victory-gpu --lib page_run_paired_registration_cost -- --ignored --nocapture --test-threads=1 2>&1 | tee register.txt
+          test "$(grep -c 'MAPPING_REGISTER pages=.*oracle=exact' register.txt)" -eq 40

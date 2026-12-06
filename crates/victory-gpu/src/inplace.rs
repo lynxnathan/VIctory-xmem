@@ -272,27 +272,53 @@ pub fn title_memory_section_gone(section: usize) {
 pub fn title_memory_view(at: usize, len: usize, section: usize, offset: u64) {
     {
         let mut v = views_mut();
+        record_view(&mut v, at, len, section, offset);
+    }
+    crate::watch::views_mapped(section, offset, len);
+}
+
+fn record_view(v: &mut Views, at: usize, len: usize, section: usize, offset: u64) {
+    v.generation.entry(section).or_insert_with(next_version);
+    v.extend(at, at + len, section, offset);
+    record_view_pages(v, at, len, section, offset);
+}
+
+fn record_view_pages(v: &mut Views, at: usize, len: usize, section: usize, offset: u64) {
+    v.views.insert(at, (len, section, offset));
+    for k in 0..len.div_ceil(K64) {
+        let page = v
+            .pages
+            .entry((section, offset + (k * K64) as u64))
+            .or_default();
+        page.remapped();
+        if *page.version.get_mut() != 0 {
+            OBSERVED.set(at / K64 + k);
+        }
+        let shown = &mut page.shown;
+        shown.push(at + k * K64);
+        let twice = shown.len() == 2;
+        v.pages_twice += usize::from(twice);
+    }
+}
+
+/// Record a contiguous binding run while retaining individual page view
+/// identities, so a later partial unmap never removes adjacent pages.
+/// The caller has completed the mapping under the remapping guard.
+pub fn title_memory_page_run(at: usize, pages: usize, section: usize, offset: u64) {
+    if pages == 0 {
+        return;
+    }
+    let len = pages.checked_mul(K64).expect("binding run size");
+    {
+        let mut v = views_mut();
         v.generation.entry(section).or_insert_with(next_version);
+        // The entire run is contiguous in both address spaces. Updating the
+        // run index once preserves its union while retaining each page identity.
         v.extend(at, at + len, section, offset);
-        v.views.insert(at, (len, section, offset));
-        for k in 0..len.div_ceil(K64) {
-            let page = v
-                .pages
-                .entry((section, offset + (k * K64) as u64))
-                .or_default();
-            page.remapped();
-            if *page.version.get_mut() != 0 {
-                OBSERVED.set(at / K64 + k);
-            }
-            let shown = &mut page.shown;
-            shown.push(at + k * K64);
-            let twice = shown.len() == 2;
-            v.pages_twice += usize::from(twice);
+        for k in 0..pages {
+            record_view_pages(&mut v, at + k * K64, K64, section, offset + (k * K64) as u64);
         }
     }
-    // This view is writable from now on: a guard over the same bytes at
-    // another view must look at them again, and the pages are noted written
-    // there (`crate::watch`).
     crate::watch::views_mapped(section, offset, len);
 }
 
@@ -789,6 +815,28 @@ pub(crate) fn shown_runs(at: usize, len: usize) -> Vec<(usize, usize)> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    #[test]
+    fn page_run_keeps_individual_unmap_and_alias_identity() {
+        const P: usize = 64 << 10;
+        let at = 0x7ff2_1000_0000usize;
+        let alias = at + 16 * P;
+        let section = 0x7ff2_1000usize;
+        super::title_memory_page_run(at, 4, section, 0);
+        super::title_memory_page_run(alias, 4, section, 0);
+        for k in 0..4 {
+            let mut shown = super::page_shown_at(section, (k * P) as u64);
+            shown.sort_unstable();
+            assert_eq!(shown, vec![at + k * P, alias + k * P]);
+        }
+        super::views_gone(at + P, P);
+        assert_eq!(super::shown_runs(at, 4 * P), vec![(at, P), (at + 2 * P, 2 * P)]);
+        assert_eq!(super::page_shown_at(section, P as u64), vec![alias + P]);
+        super::views_gone(at, 4 * P);
+        super::views_gone(alias, 4 * P);
+        assert_eq!(super::shown_bytes(at, 4 * P), None);
+        assert!(super::page_shown_at(section, P as u64).is_empty());
+    }
+
 
     /// Views as the runtime tells them: a range inside one view, or over
     /// views that continue each other in one section, is one run; over
@@ -823,4 +871,74 @@ pub(crate) mod tests {
         super::views_gone(at, 8 * K64);
         assert_eq!(shown(0, 8 * K64), None);
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "isolated metadata registration comparison"]
+fn page_run_paired_registration_cost() {
+    use std::time::Instant;
+    let at = 0x7ff2_0000_0000usize;
+    let section = 0x7ff2usize;
+    for pages in [1, 4, 16, 64, 256] {
+        let run = |batch: bool| {
+            title_memory_section(section);
+            let start = Instant::now();
+            if batch {
+                title_memory_page_run(at, pages, section, 0);
+            } else {
+                for k in 0..pages {
+                    title_memory_view(at + k*K64, K64, section, (k*K64) as u64);
+                }
+            }
+            let ns = start.elapsed().as_nanos();
+            assert_eq!(shown_bytes(at, pages*K64), Some((pages*K64) as u64));
+            for k in 0..pages {
+                assert_eq!(page_shown_at(section, (k*K64) as u64), vec![at+k*K64]);
+            }
+            views_gone(at, pages*K64);
+            assert_eq!(shown_bytes(at, pages*K64), None);
+            title_memory_section_gone(section);
+            ns
+        };
+        run(false); run(true);
+        for block in 0..8 {
+            let order = if block%2==0 {[false,true,true,false]} else {[true,false,false,true]};
+            let ns = order.map(run);
+            println!("MAPPING_REGISTER pages={pages} block={block} order={order:?} ns={ns:?} oracle=exact");
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn page_run_concurrent_alias_partial_unmap() {
+    let at=0x7ff2_2000_0000usize;
+    let section=0x7ff2_2000usize;
+    let mapped=std::sync::Barrier::new(4);
+    let unmapped=std::sync::Barrier::new(4);
+    std::thread::scope(|scope| {
+        for worker in 0..4 {
+            let mapped=&mapped; let unmapped=&unmapped;
+            scope.spawn(move || {
+                let base=at+worker*32*K64;
+                title_memory_page_run(base,16,section,0);
+                mapped.wait();
+                for k in 0..16 {
+                    let mut shown=page_shown_at(section,(k*K64) as u64);
+                    shown.sort_unstable();
+                    // The other threads may begin removing their own aliases
+                    // only after the next synchronization.
+                    assert_eq!(shown,(0..4).map(|w|at+(w*32+k)*K64).collect::<Vec<_>>());
+                }
+                unmapped.wait();
+                views_gone(base+K64, K64);
+                assert_eq!(shown_bytes(base,16*K64),Some((15*K64) as u64));
+            });
+        }
+    });
+    assert!(page_shown_at(section,K64 as u64).is_empty());
+    assert_eq!(page_shown_at(section,0).len(),4);
+    for worker in 0..4 {views_gone(at+worker*32*K64,16*K64);}
+    title_memory_section_gone(section);
 }
