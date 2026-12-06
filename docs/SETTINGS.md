@@ -73,6 +73,7 @@ The audio coprocessor's convolutions (reverbs) are not computed. A convolution w
 | `VICTORY_REUSE_GUEST_PAGES` | `0` | 0, 1 | Opt in to reusing immutable guest page-directory lookups across provably in-page offsets. Fault reporting and payload accesses keep their original ordering. |
 | `VICTORY_POOL_MOVE` | unset | 0, 1 | Drains occupied texture blocks under VRAM pressure |
 | `VICTORY_TEXTURE_REUSE_FENCE` | `0` | 0, 1 | Reclaims returned texture pool pieces once verified graphics and copy-queue fences pass the retirement margin instead of waiting the full 5 s cooldown |
+| `VICTORY_POOL_TIGHT` | unset | 0 | `0`: place textures as before the tight-alignment change, at 64 KiB multiples. Diagnostic, for the GPUVM page-fault reports |
 | `VICTORY_HEAP_SPAN_INDEX` | `0` | 0, 1 | Maintain buffer-copy bounds as descriptor slots change. Compare against the default full fold on the same streaming route |
 | `VICTORY_CARD_PULL` | unset | 0, 1 | How title memory on the card is read (details below) |
 | `VICTORY_CARD_PULL_BATCH` | `1` | 0, 1 | Groups GPU readback of title memory up to 16 MiB when one mirror covers the whole group. `0` uses the original 4 MiB copy size |
